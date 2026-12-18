@@ -1,0 +1,5 @@
+Character + animations: CC0 1.0 Universal (public domain) — by Quaternius.
+  - Universal Base Characters (Standard): https://quaternius.itch.io/universal-base-characters
+  - Universal Animation Library (Standard): https://quaternius.itch.io/universal-animation-library
+  Downloaded free ("No thanks, just take me to the downloads") 2026-12-14. No attribution required; credit given voluntarily.
+Clothing (hoodie, trousers, sneakers, hood) is procedurally derived from the body mesh by tools/build-character.mjs.
