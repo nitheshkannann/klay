@@ -26,7 +26,7 @@ export const contact = {
    * and offers a pre-filled email instead. Set to a POST endpoint that accepts JSON
    * (see src/services/inquiry.ts) to enable real submissions.
    */
-  formEndpoint: '',
+  formEndpoint: '/api/inquiries',
 
   get phoneHref() { return `tel:${this.phone.replace(/\s/g, '')}` },
   get mailHref() { return `mailto:${this.email}` },

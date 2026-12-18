@@ -5,3 +5,6 @@ _incoming/
 *.log
 .env*
 .DS_Store
+server/data
+server/dist
+!.env.example

@@ -30,7 +30,7 @@ export default function Navbar() {
   const go = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); setOpen(false); setTimeout(() => scrollToId(id), open ? 60 : 0) }
 
   return (
-    <header data-menu className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${solid ? 'bg-midnight/90 backdrop-blur-sm' : 'bg-transparent'}`}>
+    <header data-menu className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${solid ? 'bg-midnight/95' : 'bg-transparent'}`}>
       <nav className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-5 md:px-10" aria-label="Primary">
         <a href="#top" onClick={go('top')} aria-label={`${site.brandName} home`}><BrandLogo /></a>
         <div className="flex items-center gap-6">
