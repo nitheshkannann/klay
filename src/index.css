@@ -141,3 +141,9 @@ span.avatar { cursor: default; }
 @keyframes crew-in-r { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
 @keyframes crew-in-l { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .avatar-item { transition: none } .crew-in-r, .crew-in-l { animation: none } }
+
+/* Logo mark: traced cart (public/brand/klay-mark.svg, built by tools/build-logo.mjs) used as a mask, so it takes the text colour in both themes. */
+.brand-mark {
+  -webkit-mask: url('/brand/klay-mark.svg') center / contain no-repeat;
+  mask: url('/brand/klay-mark.svg') center / contain no-repeat;
+}

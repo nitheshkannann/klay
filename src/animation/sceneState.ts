@@ -13,7 +13,7 @@ export const DEFAULTS = {
   climbAmp: 0.5, climbPhase: 0,
   laptopYaw: Math.PI, lidOpen: 1.8,
   // rope
-  ropeHold: 1, swayAmp: 0.02, swayPhase: 0,
+  ropeHold: 1, footLock: 1, swayAmp: 0.02, swayPhase: 0,
   // camera
   camX: -0.8, camY: 12.5, camZ: 5.6, lookX: 0.15, lookY: 12.5, focus: 0,
   // environment / screen

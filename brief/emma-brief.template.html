@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emma — Multilingual AI Voice Agent | KLAY</title>
+<style>
+@font-face { font-family: "Inter Full"; src: url("assets/Inter-roman.var.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Pixel"; src: url("assets/press-start-2p-latin-400-normal.woff2") format("woff2"); }
+@page { size: A4; margin: 0; }
+:root {
+  --bg: #f5f1e8; --ink: #111111; --muted: #5a5853; --line: #dcd7cb; --surface: #fbf9f4;
+  --dark: #0b0b0c; --dark-2: #161617; --dark-line: #2c2c2e; --dark-muted: #a9a9a6; --lime: #c6f432;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--ink); font-family: "Inter Full", "Nirmala UI", system-ui, sans-serif;
+  font-feature-settings: "zero" 1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.indic { font-family: "Nirmala UI", "Inter Full", sans-serif; }
+
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; padding: 24mm 18mm 26mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+/* running header / footer on inner pages */
+.run-head { position: absolute; top: 10mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between; align-items: center;
+  font-size: 7.5pt; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.run-foot { position: absolute; bottom: 10mm; left: 18mm; right: 18mm; display: flex; justify-content: space-between;
+  font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border-top: 0.6pt solid var(--line); padding-top: 3mm; }
+.lockup { display: inline-flex; align-items: center; gap: 2.2mm; color: var(--ink); }
+.lockup svg { height: 6.2mm; width: auto; }
+.lockup b { font-family: "Pixel", monospace; font-weight: 400; font-size: 7.4pt; letter-spacing: 0; }
+
+/* type */
+.eyebrow { font-size: 8pt; letter-spacing: .28em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 4mm; }
+.eyebrow i { display: inline-block; width: 10mm; height: 0.6pt; background: var(--line); }
+.eyebrow span.n { color: var(--ink); font-style: normal; }
+h1 { font-size: 40pt; line-height: .98; font-weight: 850; letter-spacing: -0.02em; }
+h2 { font-size: 36pt; line-height: 1.0; font-weight: 850; letter-spacing: -0.02em; margin-top: 7mm; }
+h3 { font-size: 13.5pt; font-weight: 750; letter-spacing: -0.005em; }
+p { font-size: 11pt; line-height: 1.62; color: var(--muted); }
+p.lead { font-size: 14pt; line-height: 1.55; color: #2a2926; max-width: 165mm; margin-top: 9mm; }
+.small { font-size: 8.4pt; line-height: 1.5; color: var(--muted); }
+
+/* blocks */
+.grid { display: grid; gap: 5mm; }
+.g2 { grid-template-columns: 1fr 1fr; }
+.g3 { grid-template-columns: 1fr 1fr 1fr; }
+.card { background: var(--surface); border: 0.6pt solid var(--line); border-radius: 3.2mm; padding: 7mm; }
+.card .num { font-size: 8pt; letter-spacing: .2em; color: var(--muted); }
+.card h3 { margin-top: 3mm; }
+.card p { margin-top: 2.5mm; font-size: 10.4pt; }
+.rule { height: 0.6pt; background: var(--line); margin: 14mm 0 9mm; }
+.pill { display: inline-block; border: 0.6pt solid var(--line); border-radius: 99px; padding: 1.2mm 3.4mm; font-size: 8pt; color: var(--muted); margin: 0 1.5mm 1.5mm 0; }
+
+/* ── cover ── */
+.cover { background: var(--dark); color: #fff; padding: 18mm; display: flex; flex-direction: column; }
+.cover .lockup { color: #fff; }
+.cover .lockup svg { height: 11mm; }
+.cover .lockup b { font-size: 12pt; }
+.cover .top { display: flex; justify-content: space-between; align-items: center; }
+.cover .tag { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase; color: var(--dark-muted); }
+.cover .mid { margin-top: auto; }
+.cover .kicker { font-size: 8.5pt; letter-spacing: .3em; text-transform: uppercase; color: var(--dark-muted); }
+.cover h1 { font-size: 52pt; margin-top: 6mm; color: #fff; }
+.cover h1 em { font-style: normal; color: var(--dark-muted); }
+.cover .sub { font-size: 13pt; line-height: 1.5; color: #d9d9d6; max-width: 135mm; margin-top: 8mm; }
+.cover .langs { margin-top: 10mm; display: flex; flex-wrap: wrap; gap: 2.5mm; }
+.cover .langs span { border: 0.6pt solid var(--dark-line); border-radius: 99px; padding: 1.6mm 4mm; font-size: 9pt; color: #e8e8e6; }
+.cover .wave { margin-top: 14mm; height: 26mm; width: 100%; }
+.cover .bottom { margin-top: 12mm; display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.6pt solid var(--dark-line); padding-top: 5mm; }
+.cover .bottom p { color: var(--dark-muted); font-size: 8.5pt; line-height: 1.6; }
+
+/* about */
+.services { margin-bottom: 9mm; margin-top: 12mm; border-top: 0.6pt solid var(--line); }
+.services li { list-style: none; display: grid; grid-template-columns: 12mm 80mm 1fr; gap: 4mm; padding: 5.4mm 0; border-bottom: 0.6pt solid var(--line); align-items: baseline; }
+.services .i { font-size: 8.5pt; color: var(--muted); font-variant-numeric: tabular-nums; }
+.services .t { font-size: 12.5pt; font-weight: 700; }
+.services .d { font-size: 10.2pt; line-height: 1.5; color: var(--muted); }
+.services li.hl .t::after { content: "Emma lives here"; white-space: nowrap; margin-left: 3mm; font-size: 6.8pt; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; background: var(--ink); color: var(--bg); border-radius: 99px; padding: .6mm 2.2mm; vertical-align: 1.2pt; }
+
+/* about: closing line sits at the foot of the page */
+.endnote { margin-top: auto; margin-bottom: 8mm; font-size: 14pt; line-height: 1.5; color: var(--ink); max-width: 160mm; border-left: 1.2pt solid var(--ink); padding-left: 6mm; }
+
+/* emma intro */
+.persona { display: grid; grid-template-columns: 64mm 1fr; gap: 7mm; margin-top: 14mm; align-items: stretch; flex: 1; max-height: 150mm; }
+.badge { background: var(--dark); color: #fff; border-radius: 4mm; padding: 7mm; display: flex; flex-direction: column; }
+.badge .avatar { width: 24mm; height: 24mm; border-radius: 50%; border: 0.8pt solid #3a3a3c; display: grid; place-items: center; }
+.badge .name { font-size: 32pt; font-weight: 850; margin-top: 6mm; letter-spacing: -0.02em; }
+.badge .role { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; color: var(--dark-muted); margin-top: 1.5mm; }
+.badge .facts { margin-top: auto; border-top: 0.6pt solid #2c2c2e; padding-top: 5mm; font-size: 9.6pt; line-height: 1.9; color: #d5d5d2; }
+.badge .facts b { color: #fff; font-weight: 600; }
+.caps { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+
+/* languages */
+.langgrid { margin-top: 12mm; border-top: 0.6pt solid var(--line); }
+.lang { display: grid; grid-template-columns: 70mm 1fr auto; align-items: baseline; gap: 6mm; padding: 5.2mm 0; border-bottom: 0.6pt solid var(--line); }
+.lang .hello { font-size: 21pt; font-weight: 700; color: var(--ink); line-height: 1.2; white-space: nowrap; }
+.lang .nm { font-size: 12.5pt; font-weight: 700; }
+.lang .sc { font-size: 9pt; color: var(--muted); letter-spacing: .06em; }
+.note { margin-top: 12mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7mm; }
+
+/* flow */
+.flow { margin-top: 15mm; display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 16mm 1fr; gap: 5mm; position: relative; padding-bottom: 11mm; }
+.step .dot { width: 11mm; height: 11mm; border-radius: 50%; border: 0.8pt solid var(--ink); display: grid; place-items: center; font-size: 8.5pt; font-weight: 700; background: var(--bg); position: relative; z-index: 1; }
+.step:not(:last-child)::before { content: ""; position: absolute; left: 5.5mm; top: 11mm; bottom: 0; width: 0.6pt; background: var(--line); }
+.step h3 { margin-top: 2.2mm; }
+.step p { margin-top: 1.6mm; font-size: 10.6pt; }
+.step.dark .dot { background: var(--ink); color: var(--bg); }
+
+/* data */
+.records { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-top: 14mm; }
+.rec { border-radius: 3.2mm; padding: 7mm; min-height: 62mm; border: 0.6pt solid var(--line); background: var(--surface); }
+.rec .ic { width: 9mm; height: 9mm; }
+.rec h3 { margin-top: 4mm; }
+.rec p { font-size: 10.2pt; margin-top: 2mm; }
+.sample { margin-top: 12mm; background: var(--dark); color: #e9e9e7; border-radius: 3.6mm; padding: 7mm 8mm; }
+.sample .hd { display: flex; justify-content: space-between; font-size: 7.6pt; letter-spacing: .2em; text-transform: uppercase; color: var(--dark-muted); }
+.sample .row { display: grid; grid-template-columns: 24mm 1fr; gap: 4mm; margin-top: 5mm; font-size: 10.6pt; line-height: 1.55; }
+.sample .who { color: var(--dark-muted); font-size: 8pt; letter-spacing: .12em; text-transform: uppercase; padding-top: .6mm; }
+.sample .prefs { margin-top: 5mm; border-top: 0.6pt solid var(--dark-line); padding-top: 4mm; display: flex; flex-wrap: wrap; gap: 2mm; }
+.sample .prefs span { border: 0.6pt solid var(--dark-line); border-radius: 99px; padding: 1mm 3mm; font-size: 7.8pt; color: #dcdcda; }
+
+/* use cases */
+.uses { display: grid; grid-template-columns: 1fr 1fr; gap: 11mm 8mm; margin-top: 15mm; }
+.use { border-top: 0.8pt solid var(--ink); padding-top: 5mm; }
+.use .num { font-size: 8pt; color: var(--muted); letter-spacing: .18em; }
+.use h3 { margin-top: 2mm; }
+.use p { margin-top: 2mm; font-size: 10.5pt; }
+
+/* process */
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3mm; margin-top: 14mm; }
+.phase { border: 0.6pt solid var(--line); border-radius: 3mm; padding: 5mm 4mm; background: var(--surface); min-height: 66mm; }
+.phase .num { font-size: 8pt; color: var(--muted); letter-spacing: .18em; }
+.phase h3 { font-size: 12pt; margin-top: 3mm; }
+.phase p { font-size: 9.4pt; margin-top: 2mm; line-height: 1.5; }
+.why { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm 8mm; margin-top: 9mm; }
+.why > div { display: grid; grid-template-columns: 7mm 1fr; gap: 3mm; }
+.why .tick { width: 5mm; height: 5mm; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 7pt; margin-top: .6mm; }
+.why h3 { font-size: 12pt; }
+.why p { font-size: 10.2pt; margin-top: 1.4mm; }
+
+/* demo / closing */
+.closing { background: var(--dark); color: #fff; }
+.closing .run-head, .closing .run-foot { color: var(--dark-muted); }
+.closing .run-foot { border-top-color: var(--dark-line); }
+.closing .lockup { color: #fff; }
+.closing .eyebrow { color: var(--dark-muted); }
+.closing .eyebrow i { background: var(--dark-line); }
+.closing .eyebrow span.n { color: #fff; }
+.closing h2 { color: #fff; }
+.closing p { color: #c9c9c6; }
+.media { display: grid; grid-template-columns: 1fr; gap: 5mm; margin-top: 13mm; }
+.slot { border: 0.8pt dashed #3d3d40; border-radius: 3.2mm; padding: 7mm 6mm; display: grid; grid-template-columns: 12mm 1fr auto; gap: 5mm; align-items: center; }
+.slot .ic { width: 12mm; height: 12mm; border-radius: 50%; border: 0.8pt solid #3d3d40; display: grid; place-items: center; }
+.slot h3 { color: #fff; font-size: 11pt; }
+.slot .url { font-size: 8.8pt; color: var(--dark-muted); margin-top: 1mm; }
+.slot .url a { color: #fff; text-decoration: underline; text-underline-offset: 2pt; }
+.slot .state { font-size: 7pt; letter-spacing: .16em; text-transform: uppercase; color: var(--dark-muted); border: 0.6pt solid #3d3d40; border-radius: 99px; padding: 1mm 2.6mm; }
+.voices { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; }
+.voices .v { border: 0.8pt dashed #3d3d40; border-radius: 3mm; padding: 5mm 4mm; min-height: 24mm; }
+.voices .v b { display: block; color: #fff; font-size: 9.6pt; }
+.voices .v span { display: block; font-size: 7.8pt; color: var(--dark-muted); margin-top: 1.2mm; }
+.cta { margin-top: auto; margin-bottom: 4mm; display: flex; justify-content: space-between; align-items: center; border-top: 0.6pt solid var(--dark-line); padding-top: 8mm; }
+.cta .big { font-size: 24pt; font-weight: 800; letter-spacing: -0.01em; color: #fff; }
+.cta .mail { font-size: 11pt; color: #fff; margin-top: 2mm; }
+.btn { background: var(--lime); color: #0b0b0c; font-weight: 750; font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; border-radius: 2.2mm; padding: 4mm 7mm; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────────── 1. COVER ───────────────────────── -->
+<section class="page cover">
+  <div class="top">
+    <span class="lockup">{{MARK}}<b>KLAY</b></span>
+    <span class="tag">Product brief · {{DATE}}</span>
+  </div>
+  <div class="mid">
+    <p class="kicker">AI voice agent for business</p>
+    <h1>Meet Emma.<br><em>She speaks your<br>customers' language.</em></h1>
+    <p class="sub">A multilingual AI voice agent that talks with your customers, understands what they need, remembers their preferences, and keeps a complete record of every conversation.</p>
+    <div class="langs"><span>English</span><span class="indic">தமிழ் · Tamil</span><span class="indic">हिन्दी · Hindi</span><span class="indic">മലയാളം · Malayalam</span><span class="indic">తెలుగు · Telugu</span></div>
+    {{WAVE}}
+  </div>
+  <div class="bottom">
+    <p>Prepared by KLAY<br>Software &amp; AI development studio</p>
+    <p style="text-align:right">connectwithklay@gmail.com</p>
+  </div>
+</section>
+
+<!-- ───────────────────────── 2. ABOUT KLAY ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">01</span><i></i>About us</p>
+  <h2>We build technology<br>that does real work.</h2>
+  <p class="lead">KLAY is a software and AI development studio. We design and build websites, applications and AI systems that solve real business problems, from the first idea to a product running in production.</p>
+  <ul class="services">
+    <li><span class="i">01</span><span class="t">Website Development</span><span class="d">Professional, responsive and high-performance websites designed around business goals.</span></li>
+    <li><span class="i">02</span><span class="t">Web Applications</span><span class="d">Custom web applications with scalable architecture and modern user experiences.</span></li>
+    <li><span class="i">03</span><span class="t">Mobile Applications</span><span class="d">Modern mobile experiences designed for usability and performance.</span></li>
+    <li><span class="i">04</span><span class="t">AI Applications</span><span class="d">Intelligent applications powered by modern AI models and integrations.</span></li>
+    <li class="hl"><span class="i">05</span><span class="t">AI Agents</span><span class="d">AI agents that perform tasks, interact with systems and support business workflows.</span></li>
+    <li><span class="i">06</span><span class="t">Business Automation</span><span class="d">Automate repetitive operations, connect business systems and improve productivity.</span></li>
+  </ul>
+  <p class="endnote">Emma is one of our AI agents: a voice agent built for businesses that speak with many customers, in many languages, every day.</p>
+  <div class="run-foot"><span>KLAY</span><span>02</span></div>
+</section>
+
+<!-- ───────────────────────── 3. MEET EMMA ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">02</span><i></i>Meet Emma</p>
+  <h2>A voice agent that listens,<br>adapts and remembers.</h2>
+  <p class="lead">Emma holds natural spoken conversations with your customers. She works out what each person needs, responds in the language they are comfortable with, and captures everything your team needs to follow up.</p>
+  <div class="persona">
+    <div class="badge">
+      <div class="avatar">{{MIC}}</div>
+      <div class="name">Emma</div>
+      <div class="role">AI voice agent</div>
+      <div class="facts">
+        <b>Languages</b> · 5 today<br>
+        <b>Conversations</b> · Recorded<br>
+        <b>Transcripts</b> · Speech-to-text<br>
+        <b>Preferences</b> · Noted per customer<br>
+        <b>Use cases</b> · Configured to your business
+      </div>
+    </div>
+    <div class="caps">
+      <div class="card"><span class="num">A</span><h3>Speaks their language</h3><p>Talks with each customer in English, Tamil, Hindi, Malayalam or Telugu.</p></div>
+      <div class="card"><span class="num">B</span><h3>Understands needs</h3><p>Follows what the customer asks for and responds to their situation, not a fixed script.</p></div>
+      <div class="card"><span class="num">C</span><h3>Notes preferences</h3><p>Records each customer's preferences so the next conversation starts from what they already said.</p></div>
+      <div class="card"><span class="num">D</span><h3>Keeps the record</h3><p>Stores call recordings and speech-to-text transcripts in the backend for your team.</p></div>
+    </div>
+  </div>
+  <div class="run-foot"><span>KLAY</span><span>03</span></div>
+</section>
+
+<!-- ───────────────────────── 4. LANGUAGES ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">03</span><i></i>Languages</p>
+  <h2>One agent.<br>Five languages.</h2>
+  <p class="lead">Customers explain themselves best in their own language. Emma adapts to the language each customer prefers, so more conversations end with the customer's need understood.</p>
+  <div class="langgrid">
+    <div class="lang"><span class="hello">Hello</span><span class="nm">English</span><span class="sc">Latin script</span></div>
+    <div class="lang"><span class="hello indic">வணக்கம்</span><span class="nm">Tamil</span><span class="sc">தமிழ்</span></div>
+    <div class="lang"><span class="hello indic">नमस्ते</span><span class="nm">Hindi</span><span class="sc">हिन्दी</span></div>
+    <div class="lang"><span class="hello indic">നമസ്കാരം</span><span class="nm">Malayalam</span><span class="sc">മലയാളം</span></div>
+    <div class="lang"><span class="hello indic">నమస్కారం</span><span class="nm">Telugu</span><span class="sc">తెలుగు</span></div>
+  </div>
+  <div class="note">
+    <div><h3>Adapts to the customer</h3><p style="margin-top:2mm">Emma responds in the language the customer is comfortable with, instead of asking them to adjust to the business.</p></div>
+    <div><h3>Remembers the choice</h3><p style="margin-top:2mm">The customer's preferred language is saved with their preferences and used the next time Emma speaks with them.</p></div>
+    <div><h3>Growing coverage</h3><p style="margin-top:2mm">These are the languages available today. More languages can be added as your customer base needs them.</p></div>
+  </div>
+  <div class="run-foot"><span>KLAY</span><span>04</span></div>
+</section>
+
+<!-- ───────────────────────── 5. HOW IT WORKS ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">04</span><i></i>How it works</p>
+  <h2>From hello to a complete<br>customer record.</h2>
+  <div class="flow">
+    <div class="step"><span class="dot">1</span><div><h3>The conversation starts</h3><p>A customer speaks with Emma. She greets them and begins the conversation your business has set up for that purpose.</p></div></div>
+    <div class="step"><span class="dot">2</span><div><h3>Emma adapts to the language</h3><p>Emma continues in the language the customer is comfortable with: English, Tamil, Hindi, Malayalam or Telugu.</p></div></div>
+    <div class="step"><span class="dot">3</span><div><h3>She understands the need</h3><p>Emma listens to what the customer wants, asks the right follow-up questions and responds to their situation.</p></div></div>
+    <div class="step"><span class="dot">4</span><div><h3>Preferences are noted</h3><p>Details the customer shares, such as preferred language, timings, interests or requirements, are captured as preferences.</p></div></div>
+    <div class="step dark"><span class="dot">5</span><div><h3>Everything is stored in the backend</h3><p>The call recording, the speech-to-text transcript and the noted preferences are saved together, linked to the customer.</p></div></div>
+    <div class="step"><span class="dot">6</span><div><h3>Your team takes it forward</h3><p>Your team can review conversations, act on what customers asked for, and use the records for follow-ups, quality checks and insights.</p></div></div>
+  </div>
+  <div class="run-foot"><span>KLAY</span><span>05</span></div>
+</section>
+
+<!-- ───────────────────────── 6. DATA & RECORDS ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">05</span><i></i>Records &amp; preferences</p>
+  <h2>Every conversation,<br>kept and searchable.</h2>
+  <p class="lead">Nothing a customer tells Emma is lost. Each conversation becomes a record your business owns and can use again.</p>
+  <div class="records">
+    <div class="rec">{{IC_REC}}<h3>Call recordings</h3><p>The full audio of every conversation is stored, so your team can listen back whenever needed.</p></div>
+    <div class="rec">{{IC_TXT}}<h3>Transcripts</h3><p>Speech is converted to text, so conversations can be read, searched and reviewed quickly.</p></div>
+    <div class="rec">{{IC_PREF}}<h3>Customer preferences</h3><p>What each customer prefers is noted and stored with their record, ready for the next interaction.</p></div>
+  </div>
+  <div class="sample">
+    <div class="hd"><span>Conversation record</span><span>Illustrative example</span></div>
+    <div class="row"><span class="who">Emma</span><span>Hello! Would you prefer to continue in English or Tamil?</span></div>
+    <div class="row"><span class="who">Customer</span><span class="indic">தமிழ்ல பேசலாம். (Let's talk in Tamil.)</span></div>
+    <div class="row"><span class="who">Emma</span><span class="indic">சரி! உங்களுக்கு எப்படி உதவலாம்? (Sure! How can I help you?)</span></div>
+    <div class="prefs"><span>Language · Tamil</span><span>Preferred time · Evenings</span><span>Recording · Saved</span><span>Transcript · Saved</span></div>
+  </div>
+  <p class="small" style="margin-top:6mm">The example above shows the kind of information captured; actual fields are set up for each business.</p>
+  <div class="run-foot"><span>KLAY</span><span>06</span></div>
+</section>
+
+<!-- ───────────────────────── 7. USE CASES ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">06</span><i></i>Use cases</p>
+  <h2>Built to adapt to<br>how your business works.</h2>
+  <p class="lead">Emma is configured around your business: what she asks, what she captures and how she responds. A few of the ways businesses can put her to work:</p>
+  <div class="uses">
+    <div class="use"><span class="num">01</span><h3>Customer support</h3><p>Answer common questions, understand issues in the customer's language and log every request for your team.</p></div>
+    <div class="use"><span class="num">02</span><h3>Enquiries &amp; lead qualification</h3><p>Speak with new enquiries, understand what they are looking for and record their requirements and preferences.</p></div>
+    <div class="use"><span class="num">03</span><h3>Appointments &amp; reminders</h3><p>Help customers book or confirm appointments and remind them ahead of time, at the times they prefer.</p></div>
+    <div class="use"><span class="num">04</span><h3>Order &amp; service updates</h3><p>Keep customers informed about orders, deliveries or service status, and note any follow-up they ask for.</p></div>
+    <div class="use"><span class="num">05</span><h3>Feedback &amp; surveys</h3><p>Collect honest feedback in the customer's own language, with recordings and transcripts for review.</p></div>
+    <div class="use"><span class="num">06</span><h3>Follow-ups &amp; renewals</h3><p>Reach back to customers about renewals, payments or next steps, using what was noted in earlier conversations.</p></div>
+  </div>
+  <div class="run-foot"><span>KLAY</span><span>07</span></div>
+</section>
+
+<!-- ───────────────────────── 8. WORKING WITH KLAY ───────────────────────── -->
+<section class="page">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">07</span><i></i>Getting started</p>
+  <h2>From first call<br>to live in five steps.</h2>
+  <div class="phases">
+    <div class="phase"><span class="num">01</span><h3>Discover</h3><p>We learn how you talk to customers today and what Emma should handle.</p></div>
+    <div class="phase"><span class="num">02</span><h3>Configure</h3><p>We set up Emma's conversations, languages and the preferences she should capture.</p></div>
+    <div class="phase"><span class="num">03</span><h3>Connect</h3><p>We connect Emma's records to the systems your team already uses, where needed.</p></div>
+    <div class="phase"><span class="num">04</span><h3>Pilot</h3><p>Emma runs with real conversations first, and we refine her based on the results.</p></div>
+    <div class="phase"><span class="num">05</span><h3>Launch &amp; improve</h3><p>Emma goes live, and we keep improving her as your needs grow.</p></div>
+  </div>
+  <div class="rule"></div>
+  <p class="eyebrow">Why KLAY</p>
+  <div class="why">
+    <div><span class="tick">✓</span><div><h3>Built for local languages</h3><p>Emma is designed for customers who speak English, Tamil, Hindi, Malayalam and Telugu.</p></div></div>
+    <div><span class="tick">✓</span><div><h3>Your data, organised</h3><p>Recordings, transcripts and preferences are stored together in the backend, linked to each customer.</p></div></div>
+    <div><span class="tick">✓</span><div><h3>Shaped to your business</h3><p>Conversations and captured details are configured around your workflows, not a generic template.</p></div></div>
+    <div><span class="tick">✓</span><div><h3>A full development studio</h3><p>The same team can extend Emma with web apps, dashboards and automations when you need them.</p></div></div>
+  </div>
+  <div class="run-foot"><span>KLAY</span><span>08</span></div>
+</section>
+
+<!-- ───────────────────────── 9. SEE & HEAR EMMA ───────────────────────── -->
+<section class="page closing">
+  <div class="run-head"><span class="lockup">{{MARK}}<b>KLAY</b></span><span>Emma · Product brief</span></div>
+  <p class="eyebrow"><span class="n">08</span><i></i>Demo &amp; samples</p>
+  <h2>See and hear<br>Emma in action.</h2>
+  <p class="lead" style="color:#cfcfcc">Watch Emma handle a conversation, and listen to her speak in each language.</p>
+  <div class="media">
+    <div class="slot"><span class="ic">{{PLAY}}</span><div><h3>Video demo</h3><p class="url">{{VIDEO}}</p></div><span class="state">{{VIDEO_STATE}}</span></div>
+    <div class="slot"><span class="ic">{{WAVE_IC}}</span><div><h3>Voice samples</h3><p class="url">Listen to Emma in each supported language.</p></div><span class="state">{{VOICE_STATE}}</span></div>
+    <div class="voices">{{VOICES}}</div>
+  </div>
+  <div class="cta">
+    <div><div class="big">Let's put Emma to work<br>for your business.</div><div class="mail">connectwithklay@gmail.com</div></div>
+    <a class="btn" href="mailto:connectwithklay@gmail.com?subject=Emma%20demo%20request">Book a demo</a>
+  </div>
+  <div class="run-foot"><span>KLAY · Software &amp; AI development studio</span><span>09</span></div>
+</section>
+
+</body>
+</html>

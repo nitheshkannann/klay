@@ -3,6 +3,7 @@ import { Globe, User } from 'lucide-react'
 import { Github, Linkedin } from '../components/SocialIcons'
 import SectionHeading from '../components/SectionHeading'
 import { team, teamIntro } from '../config/team'
+import ParticleBust from '../crew/ParticleBust'
 
 const MAX = 6   // avatars shown before collapsing the rest into "+N"
 
@@ -27,7 +28,8 @@ export default function Team() {
 
   return (
     <section id="crew" aria-labelledby="crew-title" className="border-t border-line bg-midnight px-5 py-28 md:px-10 md:py-40">
-      <div className="mx-auto max-w-[1600px]">
+      <div className="mx-auto grid max-w-[1600px] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+        <div className="min-w-0">
         <SectionHeading id="crew-title" index="06" label="Our crew" title={teamIntro.heading} text={teamIntro.text} />
 
         <div className="mt-16 md:mt-24">
@@ -71,6 +73,9 @@ export default function Team() {
             </div>
           </div>
         </div>
+        </div>
+        {/* particle bust: move the pointer through it to scatter it */}
+        <ParticleBust className="h-[min(62vh,440px)] w-full cursor-crosshair lg:h-[min(82vh,720px)]" />
       </div>
     </section>
   )

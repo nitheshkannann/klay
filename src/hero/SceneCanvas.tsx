@@ -5,9 +5,9 @@ export default function SceneCanvas({ mobile, lookYOffset, onReady }: { mobile: 
   return (
     <Canvas
       frameloop="demand"
-      shadows={!mobile}
+      shadows={mobile ? false : 'soft'}
       dpr={mobile ? 1 : [1, 1.75]}
-      gl={{ antialias: !mobile, powerPreference: 'high-performance' }}
+      gl={{ antialias: !mobile, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 32, near: 0.05, far: 80, position: [0, 12.5, 5.6] }}
       style={{ position: 'absolute', inset: 0 }}
       aria-hidden

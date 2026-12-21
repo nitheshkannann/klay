@@ -112,7 +112,7 @@ export default function Contact() {
             </div>
             <div>
               <label htmlFor="f-message" className="mb-2 block text-sm font-medium">Project description</label>
-              <textarea id="f-message" rows={5} value={v.message} onChange={set('message')} onFocus={() => setMsgFocus(true)} onBlur={() => setMsgFocus(false)} placeholder={msgFocus ? 'Tell us about your project…' : typed} aria-label="Project description" aria-invalid={!!errors.message} aria-describedby={errors.message ? 'e-message' : undefined} className={`${field} resize-y`} />
+              <textarea data-lenis-prevent id="f-message" rows={5} value={v.message} onChange={set('message')} onFocus={() => setMsgFocus(true)} onBlur={() => setMsgFocus(false)} placeholder={msgFocus ? 'Tell us about your project…' : typed} aria-label="Project description" aria-invalid={!!errors.message} aria-describedby={errors.message ? 'e-message' : undefined} className={`${field} resize-y`} />
               {errors.message && <p id="e-message" className="mt-2 text-sm text-ink/80">{errors.message}</p>}
               <div className="mt-3"><AttachMenu value={att} onChange={setAtt} /></div>
             </div>

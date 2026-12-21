@@ -8,7 +8,7 @@ const P = new THREE.Vector3(), Q = new THREE.Quaternion()
  * The mount lives under the character root, so it cannot drift away from the body.
  */
 export class HandAttachment {
-  constructor(private root: THREE.Object3D, private hand: THREE.Object3D, private palmRef: THREE.Object3D, readonly mount: THREE.Object3D, private offset = new THREE.Vector3(0, 0.064, -0.05)) {
+  constructor(private root: THREE.Object3D, private hand: THREE.Object3D, private palmRef: THREE.Object3D, readonly mount: THREE.Object3D, private offset = new THREE.Vector3(0, 0.041, -0.05)) {
     root.add(mount)
   }
   private palmOff: THREE.Vector3 | null = null

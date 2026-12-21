@@ -16,5 +16,9 @@ export interface CharacterRig {
   update(state: SceneState): void
   /** World position of the rope-holding hand (valid after update()). */
   getRopeHandWorld(target: THREE.Vector3): THREE.Vector3
+  /** Where the viewer (camera) is, so the character can look at you. Optional. */
+  setViewer?(p: THREE.Vector3): void
+  /** World XZ of the (vertical) rope line, if the rig hangs from a fixed rope. */
+  ropeXZ?: THREE.Vector2
   dispose(): void
 }

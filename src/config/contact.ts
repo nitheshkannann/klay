@@ -14,7 +14,7 @@ export const contact = {
   ctaLabel: 'START A CONVERSATION →',
 
   phone: '+91 XXXXXXXXXX',
-  email: 'yourcompany@email.com',
+  email: 'connectwithklay@gmail.com',
   website: 'yourcompany.com',
   location: 'City, Country',
   linkedin: '',  // e.g. 'https://www.linkedin.com/company/yourcompany' — empty = link hidden

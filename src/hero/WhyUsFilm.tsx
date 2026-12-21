@@ -5,6 +5,7 @@ import { buildTimeline } from '../animation/timeline'
 import { hooks } from '../animation/sceneState'
 import { scrollToId } from '../animation/scrollControl'
 import { useBreakpoint } from '../hooks/useBreakpoint'
+import { useWarmup } from '../hooks/useWarmup'
 import { contact } from '../config/contact'
 import BrandLogo from '../components/BrandLogo'
 import TextOverlays from './TextOverlays'
@@ -22,7 +23,8 @@ export default function WhyUsFilm() {
   const stage = useRef<HTMLDivElement>(null)
   const bp = useBreakpoint()
   const mobile = bp === 'mobile'
-  const [near, setNear] = useState(false)
+  // load the 3D scene when the visitor pauses (idle) or shortly before the film reaches the viewport
+  const near = useWarmup(wrap, '100% 0px', 0)
   const [ready, setReady] = useState(false)
   const onReady = useCallback(() => setReady(true), [])
 
@@ -30,14 +32,6 @@ export default function WhyUsFilm() {
     const ctx = gsap.context(() => { buildTimeline(wrap.current!, stage.current!, mobile) }, wrap)
     return () => { ctx.revert(); hooks.scrollTrigger = null }
   }, [mobile])
-
-  // lazy-load the 3D scene shortly before the film reaches the viewport
-  useEffect(() => {
-    const el = wrap.current!
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect() } }, { rootMargin: '100% 0px 100% 0px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [])
 
   // fonts / images above can change layout: keep the trigger positions correct
   useEffect(() => {
@@ -48,7 +42,7 @@ export default function WhyUsFilm() {
   }, [])
 
   return (
-    <div ref={wrap} className="theme-dark-scope relative bg-midnight" data-film>
+    <div ref={wrap} className="relative bg-midnight" data-film>
       <div ref={stage} className="relative h-[100svh] w-full overflow-hidden bg-midnight">
         {near && (
           <Suspense fallback={null}>
