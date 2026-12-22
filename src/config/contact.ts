@@ -13,10 +13,12 @@ export const contact = {
   subheading: "Have an idea? Let's make it happen.",
   ctaLabel: 'START A CONVERSATION →',
 
-  phone: '+91 XXXXXXXXXX',
+  phone: '+91 80642 76267',   // also what LET'S TALK in the navbar calls
+  /** Customer support lines, shown in the Contact section and the footer */
+  support: ['+91 82489 83517', '+91 93445 03223'],
   email: 'connectwithklay@gmail.com',
   website: 'yourcompany.com',
-  location: 'City, Country',
+  location: 'India',
   linkedin: '',  // e.g. 'https://www.linkedin.com/company/yourcompany' — empty = link hidden
   github: '',    // e.g. 'https://github.com/yourcompany'
 
@@ -29,5 +31,6 @@ export const contact = {
   formEndpoint: '/api/inquiries',
 
   get phoneHref() { return `tel:${this.phone.replace(/\s/g, '')}` },
+  telHref(n: string) { return `tel:${n.replace(/\s/g, '')}` },
   get mailHref() { return `mailto:${this.email}` },
 }

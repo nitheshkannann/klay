@@ -82,31 +82,16 @@ body::after {
 /* Launch intro */
 html.intro-on, html.intro-on body { overflow: hidden; }
 html.intro-on .enter { animation-play-state: paused; }
-.intro { transition: transform 0.8s cubic-bezier(0.76, 0, 0.24, 1); }
-.intro-out { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) { .intro { display: none } }
-
-/* Night-street intro (intro-only colours) */
-.intro .scene { transform-origin: 50% 57%; animation: scene-in 0.5s ease-out both, scene-push 1.3s cubic-bezier(0.65, 0, 0.35, 1) 2.95s forwards; }
-@keyframes scene-in { from { opacity: 0 } to { opacity: 1 } }
-@keyframes scene-push { to { transform: scale(1.55) } }
-.intro .win-pane { fill: #151a46; animation: win-on 0.01s steps(1, end) forwards; }
-.intro .win-0 .win-pane { animation-delay: 0.35s } .intro .win-3 .win-pane { animation-delay: 0.55s } .intro .win-2 .win-pane { animation-delay: 0.75s }
-.intro .win-1 .win-pane { animation: win-red 0.6s steps(1, end) 0.95s forwards; }
-@keyframes win-on { to { fill: #1f2c94 } }
-@keyframes win-red { 0% { fill: #ff1d1d } 20% { fill: #151a46 } 40% { fill: #ff1d1d } 100% { fill: #ff1d1d } }
-.intro .neon { opacity: 0; animation: neon-buzz 0.95s steps(1, end) 1.25s forwards; }
-@keyframes neon-buzz { 0% { opacity: 1 } 8% { opacity: 0 } 16% { opacity: 1 } 22% { opacity: 0.15 } 34% { opacity: 1 } 40% { opacity: 0 } 48% { opacity: 0.6 } 56% { opacity: 1 } 100% { opacity: 1 } }
-.intro .neon-open { opacity: 0; animation: neon-buzz 0.8s steps(1, end) 1.7s forwards; }
-.intro .cones { opacity: 0; transform-origin: 50% 590px; transform: scaleY(0.2); animation: cones-on 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) 1.85s forwards; }
-@keyframes cones-on { 0% { opacity: 0; transform: scaleY(0.2) } 30% { opacity: 1 } 100% { opacity: 1; transform: scaleY(1) } }
-.intro .car { transform: translateX(-1300px); animation: car-in 1.05s cubic-bezier(0.2, 0.8, 0.25, 1) 2s forwards; }
-@keyframes car-in { 0% { transform: translateX(-1300px) } 85% { transform: translateX(14px) } 100% { transform: translateX(0) } }
-.intro .beam { opacity: 0; animation: neon-buzz 0.5s steps(1, end) 2.75s forwards; }
+html.intro-on body::before { content: ''; position: fixed; inset: 0; z-index: 99; background: #0b0b0c; }   /* black until the reveal mounts: no flash of the page */
+/* logo reveal exit: the paper tears across and the halves pull apart */
+@keyframes tear-up { to { transform: translateY(-62%) rotate(-2.5deg) } }
+@keyframes tear-down { to { transform: translateY(62%) rotate(2deg) } }
 
 /* ── pull-cord lamp + theme transition ── */
-.pull-lamp { position: absolute; top: 0; right: 10.6rem; z-index: 30; width: 58px; pointer-events: none; }
-@media (min-width: 768px) { .pull-lamp { right: 12.2rem; width: 64px; } }
+.pull-lamp { position: absolute; top: 0; right: 11.9rem; z-index: 30; width: 58px; pointer-events: none; }   /* cord clear of LET'S TALK (with its phone icon) */
+@media (max-width: 359px) { .pull-lamp { right: 10.6rem; } }   /* tiny phones: the button drops its icon, so the lamp moves back */
+@media (min-width: 768px) { .pull-lamp { right: 13.5rem; width: 64px; } }
 @media (min-width: 1280px) { .pull-lamp { right: -10px; width: 64px; } }   /* hangs in the page margin right of LET'S TALK, clear of every nav item */
 .pull-lamp .lamp-knob { pointer-events: all; touch-action: none; cursor: grab; outline: none; }
 .pull-lamp .lamp-knob:active { cursor: grabbing; }

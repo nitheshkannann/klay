@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Menu, X } from 'lucide-react'
+import { Menu, Phone, X } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import PrimaryButton from './PrimaryButton'
 import { site } from '../config/site'
+import { contact } from '../config/contact'
 import { scrollToId } from '../animation/scrollControl'
 import { useActiveSection } from '../hooks/useActiveSection'
 
 const ids = site.nav.map((n) => n.id)
+const callLabel = `${site.ctaLabel}: call ${contact.phone}`
 
 export default function Navbar() {
   const [solid, setSolid] = useState(false)
@@ -44,7 +46,15 @@ export default function Navbar() {
               </li>
             ))}
           </ul>
-          <PrimaryButton to="contact" size="sm" className="hidden sm:inline-flex">{site.ctaLabel}</PrimaryButton>
+          {/* LET'S TALK calls us; hovering (or focusing) it shows the number for anyone who'd rather dial it */}
+          <span className="group relative inline-flex">
+            <PrimaryButton href={contact.phoneHref} size="sm" aria-label={callLabel}>
+              <Phone size={13} strokeWidth={2.5} aria-hidden="true" className="max-[359px]:hidden" />{site.ctaLabel}
+            </PrimaryButton>
+            <span aria-hidden="true" className="pointer-events-none absolute right-0 top-full mt-2 translate-y-1 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-xs font-semibold tabular-nums text-midnight opacity-0 shadow-lg transition duration-200 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100">
+              {contact.phone}
+            </span>
+          </span>
           <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-line xl:hidden" aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((o) => !o)}>
             {open ? <X size={18} /> : <Menu size={18} />}
@@ -60,7 +70,12 @@ export default function Navbar() {
             </li>
           ))}
         </ul>
-        <div className="menu-item mt-4" style={{ animationDelay: `${120 + site.nav.length * 55}ms` }}><PrimaryButton to="contact" size="lg" className="w-full" onClick={() => setOpen(false)}>{site.ctaLabel}</PrimaryButton></div>
+        <div className="menu-item mt-4" style={{ animationDelay: `${120 + site.nav.length * 55}ms` }}>
+          <PrimaryButton href={contact.phoneHref} size="lg" className="w-full" aria-label={callLabel} onClick={() => setOpen(false)}>
+            <Phone size={16} strokeWidth={2.5} aria-hidden="true" />{site.ctaLabel}
+          </PrimaryButton>
+          <p aria-hidden="true" className="mt-2 text-center text-xs tabular-nums text-muted">{contact.phone}</p>
+        </div>
       </div>
     </header>
   )

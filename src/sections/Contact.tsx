@@ -67,7 +67,7 @@ export default function Contact() {
   ].filter(Boolean) as { icon: typeof Phone; label: string; value: string; href?: string }[]
 
   return (
-    <section id="contact" aria-labelledby="contact-title" className="border-t border-line bg-midnight px-5 py-28 md:px-10 md:py-40">
+    <section id="contact" aria-labelledby="contact-title" className="overflow-x-clip border-t border-line bg-midnight px-5 py-28 md:px-10 md:py-40">
       <div className="mx-auto grid max-w-[1600px] gap-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-24">
         <div className="min-w-0">
           <SectionHeading id="contact-title" compact index="07" label="Contact" title={<>HAVE AN IDEA?<br />LET'S BUILD IT.</>}

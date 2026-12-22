@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { site } from '../config/site'
 
 const KEY = 'intro-seen'
-const OUT = 4300   // ms: the scene lifts away
+const FPS = 12                 // stop-motion: every pose is held for 1/12 s
+const END = 4600               // ms: the paper tears open
+const TEAR = 950               // ms: the two halves pull apart
 
 /** Should the intro play? Once per session, never with reduced motion or when deep-linking to a section. */
 export const shouldPlayIntro = () => {
@@ -13,125 +15,285 @@ export const shouldPlayIntro = () => {
   } catch { return false }
 }
 
-const INK = '#0c0b1d'   // the hand-drawn line colour
-const line = { stroke: INK, strokeWidth: 4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+// the website's palette: cream paper (#F5F1E8), ink (#111), white card stock, the dark theme's near-black, and the button lime as accent
+const LIME = '#c6f432', INK = '#111111', CREAM = '#ffffff', CREAM_D = '#e7e2d7', TOP = '#efebe2', PANEL = '#111111', PAPER = '#f5f1e8', FIBRE = '#ffffff', NIGHT = '#0b0b0c'
+
+/* ── deterministic randomness, so every visit plays the same "hand-placed" frames ── */
+function rng(seed: number) {
+  let s = seed >>> 0 || 1
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+const jit = (f: number, k: number, amp: number) => (rng(f * 131 + k * 977)() - 0.5) * 2 * amp
+
+/** A rectangle with torn, deckled edges (all four sides): a soft random walk with the odd small bite, like hand-torn card. */
+function torn(x0: number, y0: number, x1: number, y1: number, amp: number, seed: number) {
+  const r = rng(seed), p: string[] = []
+  let d = 0
+  const edge = (ax: number, ay: number, bx: number, by: number) => {
+    const len = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(len / 7)), nx = -(by - ay) / len, ny = (bx - ax) / len
+    for (let i = 0; i < n; i++) {
+      const t = i / n
+      d = d * 0.72 + (r() - 0.5) * amp * 0.75                 // correlated: long soft wobbles, not a saw-tooth
+      const bite = r() < 0.025 ? -amp * (0.8 + r()) : 0       // an occasional small chunk torn out
+      p.push(`${(ax + (bx - ax) * t + nx * (d + bite)).toFixed(1)} ${(ay + (by - ay) * t + ny * (d + bite)).toFixed(1)}`)
+    }
+  }
+  edge(x0, y0, x1, y0); edge(x1, y0, x1, y1); edge(x1, y1, x0, y1); edge(x0, y1, x0, y0)
+  return `M${p.join('L')}Z`
+}
+
+/** Watercolour paper: soft washes, a few darker pools, fine grain. Painted once into a tile. */
+function watercolour(w: number, h: number, base: [number, number, number], seed: number) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const g = c.getContext('2d')!, r = rng(seed)
+  g.fillStyle = `rgb(${base.join(',')})`; g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 260; i++) {                          // washes: tall soft blooms, like pigment settling as it dries
+    const x = r() * w, y = r() * h, rad = (40 + r() * 190) * (w / 1000), dark = r() < 0.55
+    const sx = 0.35 + r() * 0.5, col = dark ? `rgba(120,100,70,${0.015 + r() * 0.025})` : `rgba(255,255,255,${0.05 + r() * 0.07})`
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {            // wrapped, so the tile repeats without seams
+      if (x + ox + rad < 0 || x + ox - rad > w || y + oy + rad < 0 || y + oy - rad > h) continue
+      g.save(); g.translate(x + ox, y + oy); g.scale(sx, 1)
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, rad)
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill(); g.restore()
+    }
+  }
+  const img = g.getImageData(0, 0, w, h), d = img.data           // paper tooth
+  const mean = [0, 0, 0]
+  for (let i = 0; i < d.length; i += 4) { mean[0] += d[i]; mean[1] += d[i + 1]; mean[2] += d[i + 2] }
+  const off = mean.map((m, k) => base[k] - m / (d.length / 4))             // keep the paper's average exactly on the site colour
+  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 10; d[i] += off[0] + n; d[i + 1] += off[1] + n; d[i + 2] += off[2] + n }
+  g.putImageData(img, 0, 0)
+  return c.toDataURL('image/jpeg', 0.86)
+}
+function grainTile() {
+  const c = document.createElement('canvas'); c.width = c.height = 192
+  const g = c.getContext('2d')!, img = g.createImageData(192, 192), r = rng(7)
+  for (let i = 0; i < img.data.length; i += 4) { const v = r() < 0.5 ? 0 : 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = r() * 38 }
+  g.putImageData(img, 0, 0)
+  return c.toDataURL()
+}
+
+const STAR = 'M0 -28C4 -7 7 -4 28 0C7 4 4 7 0 28C-4 7 -7 4 -28 0C-7 -4 -4 -7 0 -28Z'
+/** Pose sequence for a pop: hidden, overshoot, settle. */
+const pop = (f: number, at: number) => { const k = f - at; return k < 0 ? 0 : [0.4, 1.35, 0.88, 1.06][k] ?? 1 }
+const pick = (f: number, at: number, poses: number[]) => poses[Math.max(0, Math.min(poses.length - 1, f - at))]
 
 /**
- * Launch intro in a hand-drawn cartoon style: a night street, a wobbly indigo building whose windows click on, then the
- * KLAY neon sign over the shopfront buzzes and flickers to life, red light spills from the awning lamps onto the street,
- * a car rolls in with its headlight cutting across, and the camera pushes in on the sign before the scene lifts away.
- * Lines "boil" (re-drawn every few frames) like hand animation. Colours are intro-only; plays once per session.
+ * Launch logo reveal, cut like stop-motion paper animation: a strip of red watercolour paper slaps onto black, a
+ * hand-inked KLAY carton drops in and lands, ink sparkles pop, an ink bar slides out of the carton and snaps in two,
+ * the shot cuts to a layered torn-paper card while the camera pushes in and a studio stamp thumps down, then the
+ * whole frame tears across and pulls apart to reveal the site. Intro-only colours; plays once per session.
  */
+// dev only: ?introFrame=N freezes the reveal on frame N (?introFrame=out shows the tear) to check poses
+const FREEZE = import.meta.env.DEV ? new URLSearchParams(location.search).get('introFrame') : null
+
 export default function Intro() {
-  const [phase, setPhase] = useState<'in' | 'out' | 'done'>(shouldPlayIntro() ? 'in' : 'done')
+  const [phase, setPhase] = useState<'in' | 'out' | 'done'>(FREEZE === 'out' ? 'out' : FREEZE ? 'in' : shouldPlayIntro() ? 'in' : 'done')
+  const [f, setF] = useState(FREEZE && FREEZE !== 'out' ? Number(FREEZE) : FREEZE === 'out' ? 56 : 0)
 
   useEffect(() => {
+    if (FREEZE) return
     if (phase === 'done') { document.documentElement.classList.remove('intro-on'); return }
     document.documentElement.classList.add('intro-on')
-    const t1 = setTimeout(() => { setPhase('out'); document.documentElement.classList.remove('intro-on') }, OUT)
-    const t2 = setTimeout(() => { setPhase('done'); try { sessionStorage.setItem(KEY, '1') } catch { /* private mode */ } }, OUT + 800)
-    const skip = () => { clearTimeout(t1); setPhase('out'); document.documentElement.classList.remove('intro-on'); setTimeout(() => setPhase('done'), 600) }
-    window.addEventListener('keydown', skip, { once: true })
-    return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('keydown', skip); document.documentElement.classList.remove('intro-on') }
+    document.fonts?.load('40px "Press Start 2P"').catch(() => {})
+    const t0 = performance.now(); let raf = 0, last = -1
+    const tick = (t: number) => { const k = Math.floor(((t - t0) / 1000) * FPS); if (k !== last) { last = k; setF(k) } if (t - t0 < END) raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick)
+    const out = () => { setPhase('out'); document.documentElement.classList.remove('intro-on') }
+    const t1 = setTimeout(out, END)
+    const t2 = setTimeout(() => { setPhase('done'); try { sessionStorage.setItem(KEY, '1') } catch { /* private mode */ } }, END + TEAR)
+    const skip = () => { clearTimeout(t1); clearTimeout(t2); out(); setTimeout(() => { setPhase('done'); try { sessionStorage.setItem(KEY, '1') } catch { /* */ } }, TEAR) }
+    window.addEventListener('keydown', skip, { once: true }); window.addEventListener('pointerdown', skip, { once: true })
+    return () => { cancelAnimationFrame(raf); clearTimeout(t1); clearTimeout(t2); window.removeEventListener('keydown', skip); window.removeEventListener('pointerdown', skip); document.documentElement.classList.remove('intro-on') }
   }, [phase === 'done']) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (phase === 'done') return null
+  const art = useMemo(() => phase === 'done' ? null : ({
+    band: watercolour(500, 350, [247, 243, 234], 11),   // painted at half size: soft washes don't need more, and it's 4x quicker
+    card: watercolour(500, 350, [241, 236, 225], 23),
+    grain: grainTile(),
+  }), [phase === 'done']) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const portrait = typeof window !== 'undefined' && innerHeight > innerWidth
+  if (phase === 'done' || !art) return null
+
+  const fr = Math.min(f, 56)
+  const scene = <Scene f={fr} art={art} portrait={portrait} />
+
+  if (phase === 'out') {
+    // the frame tears across: two halves, each with a strip of white paper fibre along the rip
+    const r = rng(5), pts: [number, number][] = []
+    let d = 0
+    for (let i = 0; i <= 64; i++) { d = d * 0.8 + (r() - 0.5) * 1.6; pts.push([i * (100 / 64), 52 + d * 1.6 + (r() < 0.05 ? -1.2 : 0)]) }
+    const half = (top: boolean, off: number) => {
+      const line = pts.map(([x, y]) => `${x}% ${(y + (top ? off : -off)).toFixed(2)}%`)
+      return `polygon(${top ? `0 0, 100% 0, ${[...line].reverse().join(', ')}` : `${line.join(', ')}, 100% 100%, 0 100%`})`
+    }
+    const halfStyle = (top: boolean): React.CSSProperties => ({ clipPath: half(top, 0.9), background: FIBRE, animation: `${top ? 'tear-up' : 'tear-down'} ${TEAR}ms cubic-bezier(0.7, 0, 0.2, 1) forwards` })
+    return (
+      <div aria-hidden className="intro theme-dark-scope fixed inset-0 z-[100] overflow-hidden" style={{ background: 'transparent' }}>
+        {[true, false].map((top) => (
+          <div key={String(top)} className="absolute inset-0" style={halfStyle(top)}>
+            <div className="absolute inset-0" style={{ clipPath: half(top, 0) }}>{scene}</div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  return <div aria-hidden className="intro theme-dark-scope fixed inset-0 z-[100] overflow-hidden">{scene}</div>
+}
+
+function Scene({ f, art, portrait }: { f: number; art: { band: string; card: string; grain: string }; portrait: boolean }) {
+  const card = f >= 26                                       // the cut from the strip to the torn-paper card
+  const boil = Math.floor(f / 3)                             // paper and lines are "re-placed" every 3 frames
+
+  // strip slaps in (f0-5), stays until the cut
+  const bandH = pick(f, 0, [0, 70, 230, 380, 352, 362])
+  // carton drops in and lands with a squash (f4-9)
+  const dropY = pick(f, 4, [-560, -560, -230, -50, 16, -8, 0])
+  const squash = f === 8 ? 0.93 : 1
+  // ink bar slides out of the carton (f15-21) and snaps (f23)
+  const slide = Math.max(0, Math.min(1, (f - 15) / 6))
+  const snap = f >= 23 ? Math.min(1, (f - 22) / 3) : 0
+  // camera: small knocks on impacts, a stepped push-in on the label at the end
+  const knock = f === 8 ? [0, 6] : f === 23 ? [-4, 3] : f === 26 ? [5, -4] : f === 27 ? [-2, 2] : [0, 0]
+  const push = 1 + 0.17 * Math.max(0, Math.min(1, (f - 38) / 16)) ** 1.6
+  const cx = 440, cy = 330
+
+  const vb = portrait ? '70 0 860 700' : '0 0 1000 700'
   return (
-    <div aria-hidden className={`intro theme-dark-scope fixed inset-0 z-[100] overflow-hidden bg-[#140f24] ${phase === 'out' ? 'intro-out' : ''}`}>
-      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+    <div className="absolute inset-0" style={{ background: NIGHT }}>
+      <svg viewBox={vb} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" style={{ overflow: 'visible' }}>
         <defs>
-          {/* line boil: a little turbulence that changes every few frames, so every outline jitters like hand-drawn animation */}
-          <filter id="boil" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="2" seed="1" result="n">
-              <animate attributeName="seed" values="1;7;3;9" dur="0.48s" calcMode="discrete" repeatCount="indefinite" />
-            </feTurbulence>
-            <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
+          <pattern id="wc-band" patternUnits="userSpaceOnUse" width="1000" height="700"><image href={art.band} width="1000" height="700" /></pattern>
+          <pattern id="wc-card" patternUnits="userSpaceOnUse" width="1000" height="700"><image href={art.card} width="1000" height="700" /></pattern>
+          <filter id="ink-boil" x="-10%" y="-20%" width="120%" height="140%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed={1 + (boil % 4) * 3} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
           </filter>
-          <filter id="neon" x="-30%" y="-80%" width="160%" height="260%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b1" />
-            <feGaussianBlur in="SourceGraphic" stdDeviation="18" result="b2" />
-            <feMerge><feMergeNode in="b2" /><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2b1430" /><stop offset="1" stopColor="#1d1a4a" /></linearGradient>
-          <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff1d1d" /><stop offset="1" stopColor="#ff1d1d" stopOpacity="0.92" /></linearGradient>
-          <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#f2d36b" stopOpacity="0.95" /><stop offset="1" stopColor="#f2d36b" stopOpacity="0.55" /></linearGradient>
+          <filter id="paper-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="8" stdDeviation="9" floodColor="#000" floodOpacity="0.55" /></filter>
         </defs>
 
-        <g className="scene">
-          <rect width="1600" height="900" fill="url(#sky)" />
-          <g filter="url(#boil)">
-            {/* neighbouring buildings */}
-            <path d="M0 210 L330 196 L338 780 L0 784Z" fill="#202457" {...line} />
-            <path d="M40 300 h70 v90 h-70z M170 296 h70 v92 h-70z M42 470 h70 v92 h-70z M172 468 h68 v90 h-68z" fill="#151a46" {...line} />
-            <path d="M1270 190 L1600 200 L1600 784 L1262 780Z" fill="#202457" {...line} />
-            <path d="M1330 290 h72 v92 h-72z M1460 296 h72 v90 h-72z M1332 470 h70 v92 h-70z M1462 474 h70 v90 h-70z" fill="#151a46" {...line} />
-            {/* street */}
-            <path d="M-10 772 L1610 768 L1610 910 L-10 910Z" fill="#1a1c45" {...line} />
-            <path d="M-10 800 L1610 796" fill="none" {...line} strokeWidth={3} />
+        <g transform={`translate(${knock[0]} ${knock[1]}) translate(${cx} ${cy}) scale(${push}) translate(${-cx} ${-cy})`}>
+          {!card && bandH > 0 && (
+            <rect x={-3000} y={350 - bandH / 2 + jit(boil, 1, 1.5)} width={7000} height={bandH} fill="url(#wc-band)" />
+          )}
+          {card && <TornCard boil={boil} />}
 
-            {/* the building */}
-            <path d="M470 180 L1132 170 L1128 776 L476 780Z" fill="#2c3080" {...line} />
-            <path d="M452 180 L1150 168 L1146 140 L458 150Z" fill="#262a6e" {...line} />
-            {/* roof clutter */}
-            <path d="M560 150 L562 112 L600 110 L602 148 M600 112 L640 96 M920 146 L918 70 L962 66 L966 144 M930 66 L934 50 L952 50 L954 66 M700 150 L712 122 L760 120 L770 148" fill="#262a6e" {...line} />
-            <path d="M1030 142 L1032 100 M1032 100 L1010 86 M1032 100 L1058 84" fill="none" {...line} />
-            {/* bricks */}
-            <path d="M520 260 h40 M540 276 h30 M1040 250 h44 M1060 266 h30 M700 420 h40 M720 436 h30 M980 410 h46 M1000 426 h34 M510 440 h36 M1060 440 h40" fill="none" {...line} strokeWidth={3} />
-            {/* upper windows */}
-            {[[580, 220], [880, 216], [580, 340], [880, 336]].map(([x, y], i) => (
-              <g key={i} className={`win win-${i}`}>
-                <path d={`M${x} ${y} L${x + 150} ${y - 2} L${x + 152} ${y + 96} L${x + 2} ${y + 98}Z`} className="win-pane" {...line} />
-                <path d={`M${x + 76} ${y} L${x + 77} ${y + 97} M${x + 1} ${y + 48} L${x + 151} ${y + 46}`} fill="none" {...line} strokeWidth={3} />
-                <path d={`M${x - 8} ${y + 104} L${x + 160} ${y + 101}`} fill="none" {...line} strokeWidth={5} />
-              </g>
-            ))}
+          {/* ink sparkles */}
+          <Sparkle x={168} y={468} s={pop(f, 11)} rot={jit(boil, 3, 9)} />
+          <Sparkle x={838} y={222} s={pop(f, 13) * 0.8} rot={jit(boil, 4, 9)} lime />
+          {card && <Sparkle x={812} y={548} s={pop(f, 31) * 0.55} rot={jit(boil, 5, 9)} />}
 
-            {/* shop sign board (the logo lives here) */}
-            <path d="M520 470 Q560 448 600 462 Q640 438 680 460 L920 458 Q960 436 1000 456 Q1040 446 1082 466 L1084 552 L518 556Z" fill="#232768" {...line} />
-            {/* awning rail + lamps */}
-            <path d="M500 556 L1104 552 L1102 570 L502 574Z" fill="#1f235c" {...line} />
-            {[560, 660, 760, 860, 960, 1050].map((x) => <path key={x} d={`M${x - 10} 574 L${x + 10} 574 L${x} 590Z`} fill="#ff6a6a" {...line} strokeWidth={3} />)}
-            {/* shopfront */}
-            <path d="M520 590 L1084 588 L1086 772 L518 774Z" fill="#232768" {...line} />
-            <path d="M548 612 h180 v140 h-180z M752 612 h170 v140 h-170z" fill="#151a46" {...line} />
-            <path d="M578 612 v140 M608 612 v140 M638 612 v140 M668 612 v140 M698 612 v140 M548 646 h180 M548 680 h180 M548 714 h180 M782 612 v140 M812 612 v140 M842 612 v140 M872 612 v140 M902 612 v140 M752 646 h170 M752 680 h170 M752 714 h170" fill="none" {...line} strokeWidth={2.5} />
-            <path d="M948 606 L1062 604 L1064 772 L950 774Z" fill="#1b1f52" {...line} />
-            <circle cx="1046" cy="690" r="5" fill={INK} />
-          </g>
-
-          {/* red light pouring from the awning lamps (drawn over the shopfront, like the reference) */}
-          <g className="cones" filter="url(#boil)">
-            <path d="M500 590 L1104 586 L1250 790 L1300 830 L330 836 L380 790Z" fill="url(#cone)" />
-            <path d="M560 590 L545 640 L600 600 L640 646 L660 592 L690 642 L760 594 L790 646 L860 592 L880 644 L960 592 L980 644 L1050 590 L1060 640 L1104 588Z" fill="#2c3080" opacity="0.55" />
-          </g>
-
-          {/* neon sign: unlit tubes first, then it buzzes to life */}
-          <text x="800" y="540" textAnchor="middle" className="font-pixel" fontSize="66" fill="none" stroke="#4a1830" strokeWidth="3">{site.brandName}</text>
-          <g className="neon">
-            <text x="800" y="540" textAnchor="middle" className="font-pixel" fontSize="66" fill="#ff3b3b" filter="url(#neon)">{site.brandName}</text>
-            <text x="800" y="540" textAnchor="middle" className="font-pixel" fontSize="66" fill="#ffd9d9" opacity="0.65">{site.brandName}</text>
-          </g>
-          {/* vertical neon on the corner */}
-          <g className="neon-open" filter="url(#neon)">
-            <text x="1180" y="330" className="font-pixel" fontSize="34" fill="#ff3b3b" style={{ writingMode: 'vertical-rl' as const }}>OPEN</text>
-          </g>
-
-          {/* the car rolls in with its headlight on */}
-          <g className="car">
-            <g filter="url(#boil)">
-              <path d="M300 812 C320 760 360 740 420 736 L520 700 C560 688 660 686 720 700 L790 740 C840 744 880 756 890 790 L892 830 L300 834Z" fill="#d7d6e0" {...line} />
-              <path d="M520 708 C560 698 640 696 700 708 L750 742 L500 744Z" fill="#9aa0c8" {...line} strokeWidth={3} />
-              <path d="M612 702 L606 744" fill="none" {...line} strokeWidth={3} />
-              <path d="M640 718 C650 704 672 704 678 718 C690 716 700 726 694 740 L640 742Z" fill="#3b46b0" {...line} strokeWidth={3} />
-              <circle cx="410" cy="834" r="40" fill="#2a2a3a" {...line} /><circle cx="410" cy="834" r="16" fill="#8e8ea6" {...line} strokeWidth={3} />
-              <circle cx="780" cy="834" r="40" fill="#2a2a3a" {...line} /><circle cx="780" cy="834" r="16" fill="#8e8ea6" {...line} strokeWidth={3} />
-              <path d="M872 772 C890 770 900 784 892 800 C880 806 866 798 868 784Z" fill="#fff6c8" {...line} strokeWidth={3} />
+          {dropY > -500 && (
+            <g transform={`translate(${450 + jit(boil, 6, 1.2)} ${330 + dropY + jit(boil, 7, 1.2)}) rotate(${-12 + jit(boil, 8, 0.6)}) scale(1 ${squash})`} filter="url(#ink-boil)">
+              <InkBar slide={slide} snap={snap} f={f} />
+              <Carton />
             </g>
-            <path className="beam" d="M884 780 L1360 650 L1440 900 L1300 920 L888 800Z" fill="url(#beam)" />
-          </g>
+          )}
+
+          {card && <Stamp s={pick(f, 40, [0, 1.7, 0.9, 1.04, 1])} />}
         </g>
       </svg>
-      <span className="sr-only-text">{site.brandName}</span>
+      {/* film grain (jumps every frame) and a soft vignette */}
+      <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: `url(${art.grain})`, backgroundPosition: `${jit(f, 9, 90).toFixed(0)}px ${jit(f, 10, 90).toFixed(0)}px`, opacity: 0.26 }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.38) 100%)' }} />
     </div>
+  )
+}
+
+/** Three sheets of torn paper, re-placed slightly every few frames like hand-moved stop-motion. */
+function TornCard({ boil }: { boil: number }) {
+  const v = boil % 3, layer = (k: number, x0: number, y0: number, x1: number, y1: number, fill: string, rot: number, dx: number, dy: number) => (
+    <g transform={`translate(${500 + dx + jit(boil, k, 2.5)} ${350 + dy + jit(boil, k + 50, 2.5)}) rotate(${rot + jit(boil, k + 90, 0.35)})`}>
+      <path d={torn(x0 - 6, y0 - 6, x1 + 6, y1 + 6, 7, 300 + k * 17 + v)} fill={FIBRE} />
+      <path d={torn(x0, y0, x1, y1, 6, 400 + k * 17 + v)} fill={fill} />
+    </g>
+  )
+  return (
+    <g filter="url(#paper-shadow)">
+      {layer(1, -478, -268, 470, 262, 'url(#wc-card)', -1.3, -10, 8)}
+      {layer(2, -486, -292, 452, -196, LIME, 0.9, 6, 0)}
+      {layer(3, -456, -258, 458, 248, 'url(#wc-card)', 0.2, 0, 0)}
+      {layer(4, -470, 196, 430, 262, 'url(#wc-card)', -0.6, -4, 4)}
+    </g>
+  )
+}
+
+function Sparkle({ x, y, s, rot, lime }: { x: number; y: number; s: number; rot: number; lime?: boolean }) {
+  if (s <= 0) return null
+  return <path d={STAR} fill={lime ? LIME : INK} stroke={lime ? INK : 'none'} strokeWidth={lime ? 3 : 0} strokeLinejoin="round" transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`} />
+}
+
+const line = { stroke: INK, strokeWidth: 4, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
+
+/** The hand-inked KLAY carton (3/4 view), drawn around its own centre. */
+function Carton() {
+  return (
+    <g>
+      {/* top and end faces */}
+      <path d="M-262 -72 L-218 -114 L304 -114 L262 -72Z" fill={TOP} {...line} />
+      <path d="M262 -72 L304 -114 L304 28 L262 72Z" fill={CREAM_D} {...line} />
+      <path d="M272 -40 L294 -62 L294 -6 L272 16Z" fill={INK} />
+      {/* front face */}
+      <path d="M-262 -72 L262 -72 L262 72 L-262 72Z" fill={CREAM} {...line} />
+      {/* red panel with the cart mark */}
+      <path d="M-262 -72 L-140 -72 C-120 -20 -128 30 -150 72 L-262 72Z" fill={PANEL} {...line} strokeWidth={3} />
+      <circle cx={-204} cy={0} r={44} fill={PAPER} {...line} strokeWidth={3} />
+      <image href="/brand/klay-mark.svg" x={-236} y={-33} width={64} height={66} />
+      {/* name, in the brand's pixel type */}
+      <text x={-108} y={16} fontFamily="'Press Start 2P', monospace" fontSize={58} fill={INK}>{site.brandName}</text>
+      <text x={-106} y={50} fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={800} fontSize={15} letterSpacing={3.2} fill={INK}>SOFTWARE &amp; AI STUDIO</text>
+      <text x={-104} y={-44} fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={800} fontSize={11.5} letterSpacing={2} fill={INK}>✦ BUILT TO MOVE YOU FORWARD ✦</text>
+      {/* sparkle dots around the name */}
+      <path d="M150 -40 l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3Z M-122 -22 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2Z M128 34 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2Z" fill={INK} />
+      {/* seal */}
+      <ellipse cx={208} cy={14} rx={44} ry={30} fill={LIME} {...line} strokeWidth={3} transform="rotate(-14 208 14)" />
+      <text x={208} y={10} textAnchor="middle" transform="rotate(-14 208 14)" fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={900} fontSize={11} fill={INK} letterSpacing={1}>AI · WEB</text>
+      <text x={208} y={25} textAnchor="middle" transform="rotate(-14 208 14)" fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={900} fontSize={11} fill={INK} letterSpacing={1}>· APPS ·</text>
+    </g>
+  )
+}
+
+/** A thick ink bar that slides out of the carton's end, then snaps in two. */
+function InkBar({ slide, snap, f }: { slide: number; snap: number; f: number }) {
+  if (slide <= 0) return null
+  const e = 1 - (1 - slide) ** 2
+  const x = 300 + (40 - 300) * e, y = 0 + (132 - 0) * e, a = -8 * (1 - e)
+  const halfBar = (left: boolean): ReactNode => {
+    const sgn = left ? -1 : 1
+    const d = left
+      ? 'M-112 -17 L4 -17 L-3 -8 L5 -1 L-4 7 L3 17 L-112 17 Q-118 0 -112 -17Z'
+      : 'M4 -17 L112 -17 Q118 0 112 17 L3 17 L-4 7 L5 -1 L-3 -8Z'
+    const t = snap
+    return (
+      <g transform={`translate(${sgn * 20 * t} ${(left ? 8 : -6) * t}) rotate(${(left ? -15 : 21) * t} ${sgn * 6} 0)`}>
+        <path d={d} fill={INK} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+        <path d={left ? 'M-100 -6 L-20 -8 M-92 6 L-30 4' : 'M24 -7 L100 -5 M30 6 L96 7'} stroke="#3d3d3d" strokeWidth={2.4} strokeLinecap="round" fill="none" />
+      </g>
+    )
+  }
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${a})`}>
+      {halfBar(true)}{halfBar(false)}
+      {f >= 23 && f <= 26 && (
+        <g>
+          <path d="M0 -26 L0 -44 M16 -22 L30 -36 M-16 -22 L-30 -36 M18 24 L32 36 M-18 24 L-30 38" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+          <text x={-38} y={64} transform="rotate(-8 0 64)" fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={900} fontStyle="italic" fontSize={26} fill={LIME} stroke={INK} strokeWidth={5} paintOrder="stroke">SNAP!</text>
+        </g>
+      )}
+    </g>
+  )
+}
+
+/** Rubber-stamped studio line, thumped onto the card. */
+function Stamp({ s }: { s: number }) {
+  if (s <= 0) return null
+  return (
+    <g transform={`translate(336 584) rotate(-4) scale(${s})`} opacity={s > 1.5 ? 0.5 : 0.92}>
+      <rect x={-170} y={-27} width={340} height={54} rx={8} fill={LIME} stroke={INK} strokeWidth={3} />
+      
+      <text x={0} y={6} textAnchor="middle" fontFamily="'Inter Full', system-ui, sans-serif" fontWeight={900} fontSize={15} letterSpacing={2.6} fill={INK}>SOFTWARE &amp; AI DEVELOPMENT</text>
+    </g>
   )
 }

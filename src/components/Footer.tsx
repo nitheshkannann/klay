@@ -31,7 +31,14 @@ export default function Footer() {
             <li><a href={contact.mailHref} className="transition-colors hover:text-ink">{contact.email}</a></li>
             <li><a href={contact.phoneHref} className="transition-colors hover:text-ink">{contact.phone}</a></li>
             <li>{contact.location}</li>
-          </ul></div>
+          </ul>
+          {contact.support.length > 0 && <>
+            <h2 className={`${col} mt-8`}>Customer support</h2>
+            <ul className="mt-5 space-y-3 text-muted">
+              {contact.support.map((n) => <li key={n}><a href={contact.telHref(n)} aria-label={`Call customer support at ${n}`} className="tabular-nums transition-colors hover:text-ink">{n}</a></li>)}
+            </ul>
+          </>}
+        </div>
       </div>
       <div className="mx-auto mt-16 flex max-w-[1600px] flex-col gap-2 border-t border-line pt-6 text-sm text-muted md:flex-row md:justify-between">
         <span>© {new Date().getFullYear()} {site.brandName}. All rights reserved.</span>
