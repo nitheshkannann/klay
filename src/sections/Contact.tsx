@@ -5,11 +5,11 @@ import SectionHeading from '../components/SectionHeading'
 import Reveal from '../components/Reveal'
 import Toast, { type ToastData } from '../components/Toast'
 import GooButton from '../components/GooButton'
+import ServiceSelect from '../components/ServiceSelect'
 import AttachMenu, { noAttachments, type Attachments } from '../components/AttachMenu'
 import { buttonClass } from '../components/PrimaryButton'
 import { contact, messageExamples } from '../config/contact'
 import { useTypewriter } from '../hooks/useTypewriter'
-import { services } from '../config/services'
 import { submitInquiry, type Inquiry, type InquiryResult } from '../services/inquiry'
 
 const empty: Inquiry = { name: '', email: '', company: '', service: '', message: '' }
@@ -44,7 +44,7 @@ export default function Contact() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<InquiryResult | null>(null)
 
-  const set = (k: keyof Inquiry) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const set = (k: keyof Inquiry) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setV((s) => ({ ...s, [k]: e.target.value })); if (errors[k]) setErrors((s) => ({ ...s, [k]: undefined }))
   }
   const onSubmit = async (e: FormEvent) => {
@@ -102,12 +102,9 @@ export default function Contact() {
               </div>
             ))}
             <div>
-              <label htmlFor="f-service" className="mb-2 block text-sm font-medium">Service required</label>
-              <select id="f-service" value={v.service} onChange={set('service')} aria-invalid={!!errors.service} aria-describedby={errors.service ? 'e-service' : undefined} className={`${field} appearance-none`}>
-                <option value="" className="bg-midnight">Select a service</option>
-                {services.map((s) => <option key={s.id} value={s.title} className="bg-midnight">{s.title}</option>)}
-                <option value="Something else" className="bg-midnight">Something else</option>
-              </select>
+              <label htmlFor="f-service" onClick={(e) => { e.preventDefault(); document.getElementById('f-service')?.focus() }} className="mb-2 block text-sm font-medium">Service required</label>
+              <ServiceSelect id="f-service" value={v.service} invalid={!!errors.service} describedBy={errors.service ? 'e-service' : undefined} className={field}
+                onChange={(service) => { setV((s) => ({ ...s, service })); if (errors.service) setErrors((s) => ({ ...s, service: undefined })) }} />
               {errors.service && <p id="e-service" className="mt-2 text-sm text-ink/80">{errors.service}</p>}
             </div>
             <div>

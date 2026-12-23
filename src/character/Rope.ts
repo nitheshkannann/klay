@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { SceneState } from '../animation/sceneState'
+import type { RopeSim } from '../animation/life'
 
 const TOP = 40, BOTTOM = 0.9
 const N_UP = 30, N_DOWN = 24
@@ -8,9 +10,8 @@ const RADIAL = 14, SUB = 4    // ring resolution; Catmull-Rom subdivisions per c
 const LAY = 0.105             // length of one full twist of the strands (m)
 
 /**
- * Realistic 3-strand twisted rope. The path is the same deterministic, scroll-driven shape as before (straight while
- * held, a damped pendulum after release); it is now drawn as a smooth tube with parallel-transported frames, so the
- * texture never swims, and a procedural hemp texture + normal map (helical strands, grooves, fibres). A stopper knot
+ * Realistic 3-strand twisted rope. Its path comes from the simulation below (straight if it isn't stepped); it is drawn
+ * as a smooth tube with parallel-transported frames, so the texture never swims, and a procedural hemp texture + normal map (helical strands, grooves, fibres). A stopper knot
  * finishes the free end.
  */
 function ropeTextures() {
@@ -50,7 +51,48 @@ function ropeTextures() {
   return { map, nmap }
 }
 
+/**
+ * The rope as a real hanging rope: sideways motion travels along it as waves, u_tt = d/ds(T/rho * du/ds), where the
+ * tension T at any point is the weight hanging below it (rope, knot and, above his hand, the man). So while he hangs it
+ * is as taut as a cable and swings slowly with his mass, and the moment he lets go it whips and snakes near the free end.
+ */
+function createSim(): RopeSim {
+  const N = 96, DS = (TOP - BOTTOM) / N, G = 9.81, MAN = 120 /* his mass in metres of rope */, KNOT = 0.35
+  const ux = new Float32Array(N + 1), uz = new Float32Array(N + 1), vx = new Float32Array(N + 1), vz = new Float32Array(N + 1)   // 0 = anchor, N = free end
+  const T = new Float32Array(N + 1), inv = new Float32Array(N + 1)
+  const at = (y: number) => Math.max(0, Math.min(N, (TOP - y) / DS))
+  const run = (u: Float32Array, v: Float32Array, h: number, grip: number, load: number, push: number) => {
+    for (let i = 1; i <= N; i++) {
+      const pull = (i < N ? T[i] * (u[i + 1] - u[i]) : 0) - T[i - 1] * (u[i] - u[i - 1])
+      const bend = i > 1 && i < N ? (v[i + 1] - 2 * v[i] + v[i - 1]) * 5 : 0                        // internal friction eats the sharp wiggles
+      const near = Math.max(0, 1 - Math.abs(i - grip))
+      v[i] += ((pull / (DS * DS)) * inv[i] + bend * inv[i] + push * near * load - v[i] * (0.38 + 0.5 * load)) * h
+    }
+    for (let i = 1; i <= N; i++) u[i] += v[i] * h
+  }
+  return {
+    step(dt, gripY, load, pushX, pushZ) {
+      const grip = at(gripY)
+      for (let i = 0; i <= N; i++) {
+        const below = (N - i - 0.5) * DS                                                          // T[i] = tension between nodes i and i+1
+        T[i] = i < N ? G * (Math.max(0, below) + KNOT + (i + 0.5 < grip ? MAN * load : 0)) : 0
+        inv[i] = 1 / (1 + (MAN * load * Math.max(0, 1 - Math.abs(i - grip))) / DS + (i === N ? KNOT / DS : 0))
+      }
+      for (let left = Math.min(dt, 0.05); left > 1e-6;) { const h = Math.min(left, 1 / 300); left -= h; run(ux, vx, h, grip, load, pushX); run(uz, vz, h, grip, load, pushZ) }
+    },
+    kick(fromY, toY, x, z) {
+      for (let i = 1; i <= N; i++) {
+        const y = TOP - i * DS, k = y < fromY ? 1 : Math.max(0, 1 - (y - fromY) / (toY - fromY)), e = k * k * (3 - 2 * k)
+        vx[i] += x * e; vz[i] += z * e
+      }
+    },
+    offset(y, out) { const f = at(y), i = Math.min(N - 1, Math.floor(f)), w = f - i; return out.set(ux[i] + (ux[i + 1] - ux[i]) * w, uz[i] + (uz[i + 1] - uz[i]) * w) },
+    settle() { for (const a of [ux, uz, vx, vz]) a.fill(0) },
+  }
+}
+
 export function createRope() {
+  const sim = createSim()
   const { map, nmap } = ropeTextures()
   const mat = new THREE.MeshStandardMaterial({ map, normalMap: nmap, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.9, metalness: 0 })
 
@@ -75,17 +117,22 @@ export function createRope() {
   // stopper knot + a short frayed tail at the free end
   const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.019, 0.0105, 96, 10, 2, 3), mat)
   knot.castShadow = true
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(RADIUS * 0.95, 0.07, RADIAL, 1, true), mat)
-  tail.rotation.x = Math.PI
+  // the tail: the three strands opening into loose fibres, each a thin tapered curve
+  const wisps: THREE.BufferGeometry[] = []
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4, r = RADIUS * 0.8 * Math.sqrt((i + 0.5) / 26), len = 0.075 + 0.045 * ((i * 0.618) % 1), out = 1.5 + ((i * 0.37) % 1) * 1.3
+    const c = Math.cos(a), sn = Math.sin(a)
+    wisps.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 1], [0.35, 1.05], [0.7, 1 + (out - 1) * 0.5], [1, out]].map(([k, w]) => new THREE.Vector3(c * r * w, -k * len, sn * r * w))), 6, 0.0021, 4))
+  }
+  const tail = new THREE.Mesh(mergeGeometries(wisps), mat); wisps.forEach((w) => w.dispose())
+  tail.castShadow = true
   const mesh = new THREE.Group(); mesh.add(tube, knot, tail)
 
-  // ── path (unchanged behaviour) ──
+  // ── path: the simulated line, pulled to his hand while he holds it ──
   const pts = Array.from({ length: CTRL }, () => new THREE.Vector3())
   let gripY = 6
   let cx = 0, cz = -0.05
-  const t = (y: number) => (TOP - y) / (TOP - BOTTOM)
-  const baseX = (s: SceneState, y: number) => cx + s.swayAmp * Math.sin(s.swayPhase + t(y) * 2.2) * Math.pow(t(y), 1.5)
-  const baseZ = (s: SceneState, y: number) => cz + 0.6 * s.swayAmp * Math.cos(s.swayPhase * 0.9 + t(y) * 2.2) * Math.pow(t(y), 1.5)
+  const off = new THREE.Vector2()
 
   const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), prevT = new THREE.Vector3()
   const ring: THREE.Vector3[] = Array.from({ length: RINGS }, () => new THREE.Vector3())
@@ -99,15 +146,16 @@ export function createRope() {
   }
 
   return {
-    mesh,
+    mesh, sim,
     /** `line` = world XZ of the rope's rest line (it hangs straight down from its anchor); the hand is placed on it. */
     update(s: SceneState, hand: THREE.Vector3, line?: THREE.Vector2) {
       if (line) { cx = line.x; cz = line.y }
       if (s.ropeHold > 0.5) gripY = hand.y
-      const dx = hand.x - baseX(s, gripY), dz = hand.z - baseZ(s, gripY)
+      sim.offset(gripY, off)
+      const dx = hand.x - cx - off.x, dz = hand.z - cz - off.y
       const h = s.ropeHold
       let k = 0
-      const put = (y: number, w: number) => { pts[k++].set(baseX(s, y) + dx * w * h, y, baseZ(s, y) + dz * w * h) }
+      const put = (y: number, w: number) => { sim.offset(y, off); pts[k++].set(cx + off.x + dx * w * h, y, cz + off.y + dz * w * h) }
       for (let i = 0; i <= N_UP; i++) { const y = TOP + (gripY - TOP) * (i / N_UP); put(y, i / N_UP) }
       for (let j = 1; j <= N_DOWN; j++) { const y = gripY + (BOTTOM - gripY) * (j / N_DOWN); put(y, line ? 1 : 1 - j / N_DOWN) }
 
@@ -149,7 +197,7 @@ export function createRope() {
       const end = ring[RINGS - 1], dir = tang[RINGS - 1]
       knot.position.copy(end).addScaledVector(dir, -0.02)
       knot.quaternion.setFromUnitVectors(P.set(0, 0, 1), dir)
-      tail.position.copy(end).addScaledVector(dir, 0.045)
+      tail.position.copy(end)
       tail.quaternion.setFromUnitVectors(P.set(0, -1, 0), dir)
     },
     dispose() { geo.dispose(); mat.dispose(); map.dispose(); nmap.dispose(); knot.geometry.dispose(); tail.geometry.dispose() },

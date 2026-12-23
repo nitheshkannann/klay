@@ -70,11 +70,8 @@ export function addSceneTweens(tl: gsap.core.Timeline) {
   k({ bodyYaw: 0 }, 80, 8, 'power2.inOut')           // turns to the visitor
 
   // ── Rope
-  k({ swayPhase: 3 }, 0, 69)                        // held: one very slow, tiny drift
-  k({ swayAmp: 0.035 }, 40, 29)
-  k({ swayPhase: 3 + Math.PI * 2 * 2.5 }, 69, 31, 'none')   // released: ~2½ swings…
-  k({ swayAmp: 0.38 }, 69, 1.5, 'power2.out')               // …kicked by the release…
-  k({ swayAmp: 0 }, 70.5, 27, 'power2.out')                 // …and damped until it hangs still
+  // (its swinging is simulated in real time: life.ts + Rope.ts)
+  k({ swayPhase: 3 + Math.PI * 2 * 2.5 }, 0, 100)    // only the fallback mannequin uses this
   k({ ropeHold: 0 }, 69, 1.5, 'power2.out')          // hand lets go first (the foot lock still holds him)…
   k({ footLock: 0 }, 70.6, 1.2, 'power2.in')         // …then the legs straighten against the rope and release = push-off
 
@@ -104,7 +101,7 @@ export function addSceneTweens(tl: gsap.core.Timeline) {
   k({ laptopYaw: Math.PI * 1.5 }, 86.0, 1.6, 'power2.inOut') // his right hand pushes the screen round to you: a quarter turn…
   k({ laptopYaw: Math.PI * 2 }, 88.3, 1.3, 'power2.inOut')   // …re-grips, and the second quarter (clockwise seen from above)
   k({ screenGlow: 1 }, 88, 10)
-  k({ screenReveal: 1 }, 92, 5, 'power1.inOut')      // contact info switches on
+  k({ screenReveal: 1 }, 85, 1.5, 'power1.inOut')    // already lit when it comes round to you (he has been reading it)
 
   // ── Camera
   k({ camX: 0.8 }, 0, 45, 'sine.inOut')
@@ -113,7 +110,7 @@ export function addSceneTweens(tl: gsap.core.Timeline) {
   k({ camY: 2.8, lookY: 2.3, camZ: 5.2 }, 45, 20, 'power2.out')              // approach: floor comes into view
   k({ camY: 3.1, lookY: 2.7, camZ: 5.0 }, 65, 8, 'sine.inOut')               // frame release + jump apex
   k({ lookX: LAND_X }, 68, 9, 'sine.inOut')                                   // pan with the body as it leaves the rope
-  k({ camY: 1.6, lookY: 0.95, camZ: 4.8 }, 73, 7, 'power2.inOut')              // follow the fall to the ground
+  k({ camY: 1.6, lookY: 0.95, camZ: 4.8 }, 72.8, 4, 'power1.inOut')            // falls with him, so the touch-down is in frame
   k({ camY: 1.35, lookY: 0.8, camZ: 4.3 }, 80, 10, 'sine.inOut')               // stand + turn
   k({ focus: 1 }, 89, 11, 'power2.inOut')            // push into the laptop
   k({ ringOpacity: 0.5 }, 45, 20)

@@ -46,7 +46,7 @@ export default function WhyUsFilm() {
       <div ref={stage} className="relative h-[100svh] w-full overflow-hidden bg-midnight">
         {near && (
           <Suspense fallback={null}>
-            <SceneCanvas mobile={mobile} lookYOffset={mobile ? 0.55 : bp === 'tablet' ? 0.05 : 0} onReady={onReady} />
+            <SceneCanvas lookYOffset={mobile ? 0.55 : bp === 'tablet' ? 0.05 : 0} onReady={onReady} />
           </Suspense>
         )}
         {!ready && (

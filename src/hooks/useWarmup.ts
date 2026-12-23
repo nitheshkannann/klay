@@ -23,6 +23,7 @@ export function useWarmup(ref: RefObject<Element | null>, rootMargin = '100% 0px
     const arm = () => {
       clearTimeout(quietTimer)
       quietTimer = window.setTimeout(() => {
+        if (document.documentElement.classList.contains('intro-on') || document.querySelector('.intro')) { arm(); return }   // never during the launch reveal
         idleHandle = ric ? ric(fire, { timeout: 1500 }) : window.setTimeout(fire, 0)
       }, 900 + delay)
     }

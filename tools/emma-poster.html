@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8">
+<!-- Artwork for Emma in the Work section. Render at 1100x940 → public/projects/emma.webp (needs Indic system fonts, e.g. Nirmala UI) -->
+<style>
+@font-face{font-family:Inter;src:url(../src/assets/fonts/Inter-roman.var.woff2);font-weight:100 900}
+*{margin:0;box-sizing:border-box}
+body{width:1100px;height:940px;overflow:hidden;background:radial-gradient(circle at 50% 47%,#23260f 0,#121310 38%,#0b0b0c 70%);color:#fff;font-family:Inter,'Nirmala UI',sans-serif;position:relative}
+svg{position:absolute;inset:0}
+.name{position:absolute;left:0;right:0;top:372px;text-align:center;font-weight:850;font-size:122px;letter-spacing:-.045em;line-height:1}
+.role{position:absolute;left:0;right:0;top:500px;text-align:center;font-weight:600;font-size:21px;letter-spacing:.24em;text-indent:.24em;color:#c9c9c4}
+.hi{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:650;font-size:33px;line-height:1.25;padding:13px 27px 14px;border-radius:26px 26px 7px 26px;background:#f5f1e8;color:#111}
+.hi.b{background:#1d1e1b;color:#f5f1e8;border:1.5px solid #41433b}
+</style>
+<svg viewBox="0 0 1100 940" id="s"></svg>
+<div class="name">Emma</div><div class="role">AI VOICE AGENT</div>
+<div class="hi" style="left:186px;top:148px">வணக்கம்</div>
+<div class="hi b" style="left:884px;top:132px">Hello</div>
+<div class="hi" style="left:948px;top:716px">नमस्ते</div>
+<div class="hi b" style="left:168px;top:742px">నమస్కారం</div>
+<div class="hi b" style="left:560px;top:866px">നമസ്കാരം</div>
+<script>
+const cx=550,cy=441,n=108,R=246;let o='';
+const h=(i,k)=>{const s=Math.sin(i*k)*43758.5453;return s-Math.floor(s)}
+for(let i=0;i<n;i++){const a=i/n*Math.PI*2-Math.PI/2,sp=Math.pow(Math.abs(Math.sin(a*2.5+.4)),1.5)*.75+Math.pow(Math.abs(Math.sin(a*4-1)),3)*.45
+ const l=12+(sp*82)*(.55+.6*h(i+1,12.99)),c=Math.cos(a),s=Math.sin(a)
+ o+=`<line x1="${cx+c*(R-l*.28)}" y1="${cy+s*(R-l*.28)}" x2="${cx+c*(R+l)}" y2="${cy+s*(R+l)}" stroke="#c6f432" stroke-width="7.5" stroke-linecap="round" opacity="${(.5+.5*Math.min(1,l/60)).toFixed(2)}"/>`}
+for(const [r,w,op] of [[208,1.5,.35],[372,1.2,.16],[430,1,.1]]) o+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#c6f432" stroke-width="${w}" opacity="${op}"/>`
+document.getElementById('s').innerHTML=o
+</script>

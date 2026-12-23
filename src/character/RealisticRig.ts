@@ -4,6 +4,8 @@ import type { CharacterRig } from './CharacterRig'
 import type { SceneState } from '../animation/sceneState'
 import { solveTwoBone } from './CharacterIK'
 import { LAND_X, LAND_Z } from '../animation/timeline'
+import { LIFE } from '../animation/life'
+import { makeRealistic } from './realism'
 
 /**
  * Realistic character for the Why Us film: Microsoft Rocketbox "Male_Adult_18" (MIT licence) with motion-captured
@@ -29,20 +31,21 @@ export const HANG_BOTTOM_Y = 2.4
 const GRIP_DIR = new THREE.Vector3(-0.27, 1, 0.12).normalize()   // straight right arm up and slightly out: rope passes beside the body
 const LOCK_DROP = 0.6                                              // foot lock below the pelvis while hanging
 const ANKLE_GAP = 0.05
-const HOLD = new THREE.Vector3(0.2, 1.1, 0.3)                      // left wrist while carrying the open laptop
-const MANIP = new THREE.Vector3(0.04, 1.14, 0.34)                  // …brought to the middle of the body (lid clear of the chest) to turn it round
+const HOLD = new THREE.Vector3(0.2, 1.16, 0.32)                     // left wrist while carrying the open laptop
+const MANIP = new THREE.Vector3(0.04, 1.22, 0.36)                 // …brought to the middle of the body (lid clear of the chest) to turn it round
 const PRESENT = new THREE.Vector3(0.1, 1.27, 0.44)                 // …raised toward the viewer
 // free right hand through the jump: swings up with the push-off, drops out to the side for balance, reaches forward to land
 const BAL_UP = new THREE.Vector3(-0.5, 1.38, 0.2), BAL_FALL = new THREE.Vector3(-0.42, 0.98, 0.22), BAL_LAND = new THREE.Vector3(-0.36, 1.06, 0.36)
 // Turning the laptop round takes two quarter turns, like a person does it (one hand can't push a laptop 180° without
 // crossing the lid): G1 = the edge on his right while the screen faces him → pushed a quarter turn (it ends in front);
-// GF = the front-right corner, which has then come round to his right → pushed the second quarter; G2 = the side edge
-// on his right once turned, for presenting. Each grip: laptop-local point, finger direction, palm-in direction.
+// GF = the front-right corner, which has then come round to his right → pushed the second quarter; G2 = under the
+// side edge on his right once turned, carrying it with both hands to present it (nothing in front of the screen). Each grip: laptop-local point, finger direction, palm-in direction.
 const GRIPS = {
   G1: { p: new THREE.Vector3(0.168, 0.006, -0.03), f: new THREE.Vector3(0, -0.35, 1), n: new THREE.Vector3(-1, 0, 0) },
   GF: { p: new THREE.Vector3(-0.15, 0.006, 0.098), f: new THREE.Vector3(-0.8, -0.35, 0.6), n: new THREE.Vector3(0.6, 0, -0.8) },
-  G2: { p: new THREE.Vector3(-0.168, 0.006, 0.02), f: new THREE.Vector3(0, -0.35, 1), n: new THREE.Vector3(1, 0, 0) },
+  G2: { p: new THREE.Vector3(-0.134, -0.006, 0), f: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0.18, 1, 0) },   // palm up under the edge, thumb over it
 }
+const TYPE_AT = new THREE.Vector3(0.075, 0.058, 0.1)                // laptop-local: right wrist while typing (local +X is his right while he reads)
 const SCREEN_PT = new THREE.Vector3(0, 0.11, -0.12)                // laptop-local centre of the open screen (where he looks)
 const PALM_EST = new THREE.Vector3(-0.01, 0.03, 0.055)             // left wrist → laptop mount (palm centre), root space
 
@@ -110,7 +113,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
     const m = o as THREE.SkinnedMesh
     if (!m.isMesh) return
     m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true
-    for (const mat of ([] as THREE.Material[]).concat(m.material)) (mat as THREE.MeshStandardMaterial).envMapIntensity = 0.85
+    for (const mat of ([] as THREE.Material[]).concat(m.material)) { (mat as THREE.MeshStandardMaterial).envMapIntensity = 0.85; makeRealistic(mat as THREE.MeshStandardMaterial, /head/.test(mat.name) ? 'head' : 'body') }
   })
   const bone = (n: string) => { const b = model.getObjectByName(n); if (!b) throw new Error(`bone ${n} missing`); return b }
   const side = (s: 'L' | 'R') => ({
@@ -197,10 +200,10 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
   const applyBase = (p: number) => {
     resetPose()
     const wCrouch = smooth(76.1, 77.0, p) * (1 - smooth(78.6, 80.8, p)) * 0.42
-    const wIdle = smooth(79.5, 82, p) * (1 - wCrouch)
+    const live = LIFE.on, wIdle = smooth(79.5, 82, p) * (1 - wCrouch) * (live ? 0.35 : 1)      // live: mostly the long clip, which shifts and settles
     const wNeutral = Math.max(0, 1 - wIdle - wCrouch)
-    A.neutral.time = 3.2; A.neutral.setEffectiveWeight(wNeutral)
-    A.idle.time = (((p - 70) * 0.55) % D.idle + D.idle) % D.idle; A.idle.setEffectiveWeight(wIdle)
+    A.neutral.time = (3.2 + (live ? LIFE.t : 0)) % D.neutral; A.neutral.setEffectiveWeight(wNeutral)
+    A.idle.time = live ? LIFE.t % D.idle : (((p - 70) * 0.55) % D.idle + D.idle) % D.idle; A.idle.setEffectiveWeight(wIdle)
     A.crouch.time = 2.2; A.crouch.setEffectiveWeight(wCrouch)
     mixer.update(0)
   }
@@ -234,7 +237,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
   const mount = new THREE.Group(); root.add(mount)
   let laptopNode: THREE.Object3D | null = null
   const chestDelta = new THREE.Vector3(), holdLocal = new THREE.Vector3(), tgt = new THREE.Vector3(), pole = new THREE.Vector3()
-  const left = new THREE.Vector3(), rootX = new THREE.Vector3(), lockL = new THREE.Vector3(), lockR = new THREE.Vector3()
+  const left = new THREE.Vector3(), rootX = new THREE.Vector3(), rootZ = new THREE.Vector3(), lockL = new THREE.Vector3(), lockR = new THREE.Vector3()
 
   /** Hand to a world orientation, with half of the wrist twist carried by the forearm (no pinched "candy-wrapper" wrist). */
   function orientHand(s: typeof L, fr: HandFrame, fW: THREE.Vector3, pW: THREE.Vector3, w: number) {
@@ -305,16 +308,18 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       // ── root: hanging from the rope → ballistic flight → planted landing ──
       // While he hangs, the man + rope form a long pendulum: a slow sway, and a slow twist around the rope.
       const lock = s.footLock, hold = s.ropeHold
-      sway.set(0.03 * Math.sin(p * 0.23 + 0.6), 0.022 * Math.sin(p * 0.19 + 1.7)).multiplyScalar(hold)
+      if (LIFE.on) sway.copy(LIFE.handRope).multiplyScalar(lock); else sway.set(0.03 * Math.sin(p * 0.23 + 0.6), 0.022 * Math.sin(p * 0.19 + 1.7)).multiplyScalar(hold)
       const yaw = s.bodyYaw + 0.07 * Math.sin(p * 0.41) * hold
       anchored(yaw, anc).add(sway)
       anchored(FLIGHT_YAW, anc2).add(tmp2.set(s.charX - CHAR0.x, s.charZ - CHAR0.y))
       anc.lerp(anc2, 1 - lock)
-      root.position.set(anc.x, s.charY - PELVIS_REST, anc.y)
+      const plant = smooth(75.9, 76.35, p)                               // feet on the floor
+      const give = LIFE.bob * Math.max(hold, plant)
+      root.position.set(anc.x + LIFE.body.x + LIFE.shift.x * plant, s.charY - PELVIS_REST + give, anc.y + LIFE.body.y + LIFE.shift.y * plant)
       root.rotation.set(0, yaw, 0)
       root.updateMatrixWorld(true)
       rootX.set(1, 0, 0).applyQuaternion(root.quaternion)             // his left: pitch axis
-      const plant = smooth(75.9, 76.35, p)                               // feet on the floor
+      rootZ.set(0, 0, 1).applyQuaternion(root.quaternion)
 
       // ── face: feeling changes with the story ──
       const hang = 1 - smooth(66.5, 69, p)
@@ -324,7 +329,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       const relief = smooth(78.6, 80.6, p) * (1 - smooth(85.4, 87, p))
       const show = smooth(88.6, 91, p)                                         // presenting to you
       let blink = 0
-      for (const c of BLINKS) blink = Math.max(blink, 1 - Math.abs(p - c) / 0.32)
+      if (LIFE.on) blink = LIFE.blink; else for (const c of BLINKS) blink = Math.max(blink, 1 - Math.abs(p - c) / 0.32)
       applyFace({
         focus: 0.9 * hang,
         smile: 0.22 * hang + 0.95 * flight + 0.6 * relief + 1 * show,
@@ -334,7 +339,10 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       }, 0.05 * ready + 0.15 * flight + 0.035 * show)
 
       // ── spine: lean on landing ──
-      spine.forEach((b) => rotateWorld(b, rootX, s.torsoPitch / 3))
+      // breathing lifts the chest and shoulders; the spine leans against the swing and over the standing leg
+      const lean = -LIFE.body.x * 0.9 + LIFE.shift.x * 0.9
+      spine.forEach((b, i) => { rotateWorld(b, rootX, s.torsoPitch / 3 - LIFE.breath * 0.006 * i + LIFE.body.y * 0.35 - give * 0.5); rotateWorld(b, rootZ, lean / 3) })
+      rotateWorld(L.clav, rootZ, LIFE.breath * 0.013); rotateWorld(R.clav, rootZ, -LIFE.breath * 0.013)
       model.updateMatrixWorld(true)
       root.worldToLocal(wp(spine[2], chestDelta)).sub(chestBind)
       holdLocal.copy(HOLD).lerp(MANIP, smooth(85.2, 86.6, p)).lerp(PRESENT, smooth(89.4, 93.6, p)).add(chestDelta)
@@ -353,7 +361,8 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
 
       // ── left arm: carries the laptop, palm up; the hold follows the chest so it stays with the body ──
       root.localToWorld(tgt.copy(holdLocal))
-      pole.set(0.6, -0.6, -0.3).applyQuaternion(root.quaternion).add(wp(L.up, v1))
+      const elbows = smooth(84, 86, p)                                       // carrying it out in front: elbows drop, forearms come up from below
+      pole.set(0.6 - 0.35 * elbows, -0.6 - 0.6 * elbows, -0.3 + 0.15 * elbows).applyQuaternion(root.quaternion).add(wp(L.up, v1))
       solveTwoBone(L.up, L.fore, L.hand, tgt, pole, 1)
       model.updateMatrixWorld(true)
       orientHandQ(L, alongForearm(L, frameL, v3.copy(Y), new THREE.Quaternion()), 1)   // palm up, fingers along the forearm (a waiter's hold)
@@ -362,7 +371,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       // laptop sits on the palm: centre of the palm, a skin's thickness above it
       wp(L.hand, v1).lerp(wp(L.fingers[1][0], v2), 0.62).addScaledVector(Y, 0.026)
       root.worldToLocal(mount.position.copy(v1))
-      mount.quaternion.identity()
+      mount.rotation.set(LIFE.tray.x, 0, LIFE.tray.y)                       // it rests on a palm, not on a table
       mount.updateMatrixWorld(true)
       if (laptopNode) laptopNode.updateMatrixWorld(true)
 
@@ -371,6 +380,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       if (hold > 0.002 || fly > 0.002) {                                  // rope grip → balance arm through the jump
         lookA.copy(BAL_UP).lerp(BAL_FALL, smooth(71.6, 74, p)).lerp(BAL_LAND, smooth(75, 76.3, p))
         root.localToWorld(tgt.copy(GRIP).lerp(lookA, 1 - hold))
+        tgt.x -= LIFE.body.x * hold; tgt.z -= LIFE.body.y * hold; tgt.y -= give * hold      // the body swings and gives; the grip stays put on the rope
         pole.set(-0.7, hold > 0.5 ? 0.1 : -0.5, -0.3).applyQuaternion(root.quaternion).add(wp(R.up, v1))
         solveTwoBone(R.up, R.fore, R.hand, tgt, pole, Math.max(hold, fly))
         if (hold > 0.002) {
@@ -380,6 +390,23 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
           curl(fingR, GRIP_CURL.map((c) => c * hold), -0.9 * hold)
         }
       }
+      // Reading, once he stands: his right hand rests over the keyboard and taps now and then.
+      const type = smooth(80.4, 82.2, p) * (1 - smooth(86, 86.3, p))     // …then goes straight on to take the edge
+      if (type > 0.002 && laptopNode) {
+        laptopNode.getWorldQuaternion(q2)
+        const tt = LIFE.on ? LIFE.t : p * 1.3, busy = smooth(-0.1, 0.5, Math.sin(tt * 0.9) + 0.4 * Math.sin(tt * 2.3))      // bursts, with pauses to read
+        const tap = (k: number) => busy * Math.pow(Math.max(0, Math.sin(tt * 15 + k * 2.1 + Math.sin(tt * 3 + k) * 2)), 3)
+        laptopNode.localToWorld(tgt.set(TYPE_AT.x + 0.012 * Math.sin(tt * 1.7) * busy, TYPE_AT.y + 0.004 * tap(1), TYPE_AT.z))
+        tgt.y += 0.1 * Math.sin(Math.PI * smooth(80.4, 82.2, p)) * (p < 82.2 ? 1 : 0)      // comes over the edge, not through it
+        pole.set(-0.8, -0.7, -0.35).applyQuaternion(root.quaternion).add(wp(R.up, v1))
+        solveTwoBone(R.up, R.fore, R.hand, tgt, pole, type)
+        model.updateMatrixWorld(true)
+        const fW = new THREE.Vector3(-0.25, -0.12, -1).applyQuaternion(q2), pW = new THREE.Vector3(0, -1, 0.1).applyQuaternion(q2)
+        orientHandQ(R, frameQuat(fW, pW, frameR, q1), type)
+        curl(fingR, [0.34 + 0.16 * tap(0), 0.36 + 0.14 * tap(1), 0.38 + 0.12 * tap(2), 0.4].map((c) => c * type), 0.12 * type)
+        model.updateMatrixWorld(true)
+      }
+
       // Turning the laptop round (see GRIPS): take the right edge, push a quarter turn, re-grip the corner that has come
       // round, push the second quarter, slide to the side edge and present. The left palm stays under it the whole time.
       const take = smooth(84.8, 86.0, p), r1 = smooth(87.6, 88.3, p), r2 = smooth(89.6, 90.4, p)
@@ -389,22 +416,23 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
         g1.copy(A.p).lerp(B.p, t)
         laptopNode.localToWorld(tgt.copy(g1))
         const arc = Math.sin(Math.PI * t)                                   // lift the hand over the edge between grips
-        tgt.addScaledVector(Y, 0.045 * arc)
+        tgt.addScaledVector(Y, (r1 < 1 ? 0.045 : -0.05) * arc)
         const inA = v3.copy(A.n).normalize().applyQuaternion(qa), inB = v4.copy(B.n).normalize().applyQuaternion(qa)
         const palmIn = new THREE.Vector3().copy(inA).lerp(inB, t).normalize()
         tgt.addScaledVector(palmIn, -0.035)                                  // the wrist sits just outside the edge it holds
-        pole.set(-0.8, -0.6, -0.2).applyQuaternion(root.quaternion).add(wp(R.up, v1))
+        pole.set(-0.8 + 0.62 * r2, -0.6 - 0.6 * r2, -0.2 + 0.1 * r2).applyQuaternion(root.quaternion).add(wp(R.up, v1))
         solveTwoBone(R.up, R.fore, R.hand, tgt, pole, take)
         model.updateMatrixWorld(true)
-        orientHandQ(R, alongForearm(R, frameR, palmIn, q1, 0.25, 0.75), take)    // wrist neutral: the arm turns with the laptop, the hand doesn't roll
+        orientHandQ(R, alongForearm(R, frameR, palmIn, q1, 0.25 * (1 - r2), 0.75 * (1 - r2)), take)    // wrist neutral: the arm turns with the laptop, the hand doesn't roll
         const open = 1 - 0.85 * arc
-        curl(fingR, [0.55, 0.6, 0.65, 0.7].map((c) => c * take * open), 0.2 * take * open)
+        curl(fingR, [0.55, 0.6, 0.65, 0.7].map((c) => (c + (0.02 - c) * r2) * take * open), (0.2 - 0.55 * r2) * take * open)
       }
 
       // ── legs: foot lock on the rope → tuck in the air → planted on the floor ──
       if (lock > 0.002) {
         const ly = (hold > 0.5 ? s.charY : HANG_BOTTOM_Y) - LOCK_DROP
         left.set(1, 0, 0).applyAxisAngle(Y, hold > 0.5 ? yaw : FLIGHT_YAW)
+        if (LIFE.on) sway.copy(LIFE.footRope).multiplyScalar(lock)
         lockR.set(ROPE.x + sway.x, ly + 0.07, ROPE.y + sway.y).addScaledVector(left, -ANKLE_GAP)
         lockL.set(ROPE.x + sway.x, ly, ROPE.y + sway.y).addScaledVector(left, ANKLE_GAP)
         legIK(L, lockL, lock, 0.15); legIK(R, lockR, lock, -0.15)
@@ -436,9 +464,9 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
 
       // ── eyes: exactly on what he looks at (the head turned earlier, before the arms) ──
       // While he reads (descending, and again after landing) the eyes move like reading: quick jumps (saccades) across a
-      // line of the screen, a return sweep, the next line down. At you, they make small natural darts. Deterministic from scroll.
+      // line of the screen, a return sweep, the next line down. At you, they make small natural darts. In real time, or from the scroll position in the rig viewer.
       const reading = (1 - smooth(65.5, 67, p)) + smooth(77.4, 78.4, p) * (1 - smooth(84.6, 85.4, p))
-      const LINE = 1.1, tl = p / LINE, line = Math.floor(tl), u = tl - line
+      const tl = LIFE.on ? LIFE.t / 1.7 : p / 1.1, line = Math.floor(tl), u = tl - line
       const fix = Math.min(4, Math.floor(u / 0.19)), inFix = (u - fix * 0.19) / 0.19
       const xPrev = -0.07 + Math.max(0, fix - 1) * 0.035, xNow = -0.07 + fix * 0.035   // line start: already there after the return sweep
       const sx = u > 0.95 ? 0.07 + (u - 0.95) / 0.05 * -0.14 : xPrev + (xNow - xPrev) * smooth(0, 0.22, inFix)
@@ -446,7 +474,7 @@ export async function loadRealisticCharacter(): Promise<CharacterRig> {
       if (laptopNode) laptopNode.localToWorld(lookT.copy(SCREEN_PT).add(v1.set(sx * reading, sy * 0.974 * reading, -sy * 0.228 * reading)))
       else lookT.copy(root.position).add(v1.set(0, 1.2, 0.4))
       lookT.lerp(lookA.set(LAND_X, 0.75, LAND_Z + 1.3), lookLand)
-      const dart = Math.floor(p / 0.75)                                       // small darts while he looks at you
+      const dart = Math.floor(LIFE.on ? LIFE.t / 0.85 : p / 0.75)                                       // small darts while he looks at you
       lookA.copy(viewer).add(v1.set(Math.sin(dart * 12.9898) * 0.035, Math.sin(dart * 78.233) * 0.025, 0))
       lookT.lerp(lookA, lookViewer)
       model.updateMatrixWorld(true)

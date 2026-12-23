@@ -4,7 +4,7 @@
 @font-face { font-family: "Inter Full"; src: url("./assets/fonts/Inter-roman.var.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 /* Theme tokens. Dark is the brand default values; html[data-theme="light"] swaps them (set before first paint by index.html).
-   .theme-dark-scope pins a subtree (launch intro, the 3D film) to dark in either theme. Lime stays on buttons only, in both. */
+   .theme-dark-scope pins a subtree (the 3D film) to dark in either theme. Lime stays on buttons only, in both. */
 :root, .theme-dark-scope { --c-bg: #0b0b0c; --c-fg: #ffffff; --c-muted: #b5b5b5; --c-line: #303030; --c-surface: #151515; --c-skel-a: #151517; --c-skel-b: #232326; }
 html[data-theme="light"] { --c-bg: #f5f1e8; --c-fg: #111111; --c-muted: #555555; --c-line: #dedbd3; --c-surface: #ffffff; --c-skel-a: #ebe6da; --c-skel-b: #f8f5ee; }
 .theme-dark-scope { background: var(--c-bg); color: var(--c-fg); }
@@ -79,14 +79,26 @@ body::after {
 @keyframes menu-item { from { opacity: 0; transform: translateY(34px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .menu-pop, .menu-item { animation: none } }
 
+/* Service dropdown (ServiceSelect.tsx): the panel unrolls from the field, rows follow one after another, an ink bar glides */
+.svc-panel { visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 0.75rem); transform: translateY(-6px); box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.35); pointer-events: none;
+  transition: clip-path 0.22s ease-in, opacity 0.18s ease-in, transform 0.22s ease-in, visibility 0s 0.22s; }
+.svc-panel[data-up="true"] { clip-path: inset(100% 0 0 0 round 0.75rem); transform: translateY(6px); }
+.svc-panel[data-open="true"] { visibility: visible; opacity: 1; clip-path: inset(-60px round 0.75rem); transform: none; pointer-events: auto;
+  transition: clip-path 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; }
+.svc-panel[data-open="true"] .svc-row { animation: svc-row 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 26ms) backwards; }
+@keyframes svc-row { from { opacity: 0; translate: 0 10px } }
+.svc-row { transition: color 0.16s; }
+.svc-bar { transition: transform 0.28s cubic-bezier(0.3, 1.25, 0.5, 1), height 0.2s; }
+.svc-chosen { animation: svc-chosen 0.4s cubic-bezier(0.34, 1.7, 0.64, 1); }
+@keyframes svc-chosen { from { scale: 0; rotate: -40deg } }
+@media (prefers-reduced-motion: reduce) { .svc-panel, .svc-panel[data-open="true"], .svc-bar { transition: none } .svc-panel[data-open="true"] .svc-row, .svc-chosen { animation: none } }
+
 /* Launch intro */
 html.intro-on, html.intro-on body { overflow: hidden; }
+html.intro-on { scrollbar-gutter: stable; }   /* the scrollbar's space is kept, so unlocking mid-dive doesn't re-lay the page out */
 html.intro-on .enter { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .intro { display: none } }
-html.intro-on body::before { content: ''; position: fixed; inset: 0; z-index: 99; background: #0b0b0c; }   /* black until the reveal mounts: no flash of the page */
-/* logo reveal exit: the paper tears across and the halves pull apart */
-@keyframes tear-up { to { transform: translateY(-62%) rotate(-2.5deg) } }
-@keyframes tear-down { to { transform: translateY(62%) rotate(2deg) } }
+html.intro-on:not(.intro-drawn) body::before { content: ''; position: fixed; inset: 0; z-index: 99; background: var(--c-bg); }   /* plain background until the reveal draws: no flash of the page */
 
 /* ── pull-cord lamp + theme transition ── */
 .pull-lamp { position: absolute; top: 0; right: 11.9rem; z-index: 30; width: 58px; pointer-events: none; }   /* cord clear of LET'S TALK (with its phone icon) */
@@ -127,8 +139,3 @@ span.avatar { cursor: default; }
 @keyframes crew-in-l { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .avatar-item { transition: none } .crew-in-r, .crew-in-l { animation: none } }
 
-/* Logo mark: traced cart (public/brand/klay-mark.svg, built by tools/build-logo.mjs) used as a mask, so it takes the text colour in both themes. */
-.brand-mark {
-  -webkit-mask: url('/brand/klay-mark.svg') center / contain no-repeat;
-  mask: url('/brand/klay-mark.svg') center / contain no-repeat;
-}

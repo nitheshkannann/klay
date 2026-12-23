@@ -71,6 +71,9 @@ function stackPose(i: number, S: number): Pose {
   return { x: k * 5, y: -Math.abs(k) * 2, z: -i * 3, rx: 0, ry: 0, rz: k * 3.2, s: 1.15 + S * 0, o: 1 }
 }
 
+/** Cards are laid out this much larger and scaled back down, so a poster brought close to the viewer stays crisp. */
+const SHARP = 1.6
+
 export default function WorkIndex({ projects, ctaLabel, ctaTo }: { projects: Project[]; ctaLabel: string; ctaTo: string }) {
   const bp = useBreakpoint()
   const reduced = useReducedMotion()
@@ -124,14 +127,14 @@ export default function WorkIndex({ projects, ctaLabel, ctaTo }: { projects: Pro
         c.x = lerp(c.x, tg.x, k); c.y = lerp(c.y, tg.y, k); c.z = lerp(c.z, tg.z, k)
         c.rx = lerp(c.rx, tg.rx, k); c.ry = lerp(c.ry, tg.ry, k); c.rz = lerp(c.rz, tg.rz, k)
         c.s = lerp(c.s, tg.s, k); c.o = lerp(c.o, tg.o, k)
-        el.style.transform = `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,${c.z.toFixed(1)}px) rotateY(${c.ry.toFixed(1)}deg) rotateX(${c.rx.toFixed(1)}deg) rotateZ(${c.rz.toFixed(1)}deg) scale(${c.s.toFixed(3)})`
+        el.style.transform = `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,${c.z.toFixed(1)}px) rotateY(${c.ry.toFixed(1)}deg) rotateX(${c.rx.toFixed(1)}deg) rotateZ(${c.rz.toFixed(1)}deg) scale(${(c.s / SHARP).toFixed(4)})`
         el.style.opacity = c.o < 0.01 ? '0' : c.o.toFixed(3)
         el.style.visibility = c.o < 0.01 ? 'hidden' : 'visible'
         // Reveal mode: wipe from the centre line (clip-path), timed with the beat
         const inn = inner.current[i]
         if (inn) {
           const isReveal = MODES[a % MODES.length] === 'Reveal' && i === 0 && sp === 0
-          const w = isReveal ? smooth((local - 0.05) / 0.4) : 1
+          const w = isReveal ? smooth((local - 0.05) / 0.27) : 1      // fully open by the point a click on the list lands on
           inn.style.clipPath = w >= 1 ? '' : `inset(0 ${(50 - w * 50).toFixed(1)}% 0 ${(50 - w * 50).toFixed(1)}%)`
         }
       }
@@ -169,7 +172,7 @@ export default function WorkIndex({ projects, ctaLabel, ctaTo }: { projects: Pro
   }
 
   const p = projects[active]
-  const W = S, H = Math.round(S * 4 / 3)
+  const W = Math.round(S * SHARP), H = Math.round(W * 4 / 3)
 
   if (reduced) {
     return (

@@ -14,7 +14,13 @@
 - **GLBCharacterRig.ts**: the earlier CC0 Quaternius character. Its GLB still feeds the Our Crew particle bust.
 - **Mannequin.ts**: procedural fallback, used only if the GLB fails to load.
 
-`Rope.ts` draws a twisted 3-strand rope (procedural texture + normal map, stopper knot); `Laptop.ts` builds the laptop.
+`Rope.ts` draws a twisted 3-strand rope and simulates it as a hanging rope (waves under tension); `Laptop.ts` builds the laptop.
+`realism.ts` patches the avatar's materials: soft red-edged light on skin; knit, fuzz and a matt finish on cloth.
+
+**Scroll vs real time.** The scroll timeline (`src/animation/timeline.ts` → `S`) owns the story. `src/animation/life.ts` adds
+real-time physics on top while the film is on screen: body swing and give on the rope, the landing, the laptop's hinge and
+tilt, breathing, blinking, weight shifts, hand-held camera. All of it is an offset (`LIFE`) that is zero until stepped, so the
+rig viewer shows the authored pose exactly.
 Dev viewer: `/rigviewer.html?ps=10,40,70&cam=body|scene|rhand|lhand|side|face` renders frames of the real scroll timeline
 (`d` distance, `yaw`, `up`, `ty` look-at height, `top`, `bg`, plus any scene-state key as an override).
 Licences: `public/models/LICENSES.txt`.

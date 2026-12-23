@@ -19,7 +19,7 @@ export interface LaptopRig {
 
 /**
  * A modern aluminium laptop: rounded unibody base with a recessed keyboard (real keys), glass trackpad and hinge barrel;
- * a lid with a glossy black glass bezel around the display and the KLAY mark inset in its back.
+ * a lid with a glossy black glass bezel around the display and the KLAY cat badge as a sticker on its back.
  * Origin = centre of the base's underside; the lid hinges at the back edge (rotate `lid.rotation.x`).
  */
 export function buildLaptop(): LaptopRig {
@@ -29,7 +29,7 @@ export function buildLaptop(): LaptopRig {
   const well = new THREE.MeshStandardMaterial({ color: '#1b1c1f', roughness: 0.7, metalness: 0.2 })
   const pad = new THREE.MeshPhysicalMaterial({ color: '#9a9ca0', metalness: 0.4, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 })
   const glass = new THREE.MeshPhysicalMaterial({ color: '#030304', roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03 })
-  const logoMat = new THREE.MeshPhysicalMaterial({ color: '#d9dadc', metalness: 1, roughness: 0.12, transparent: true, alphaTest: 0.5 })
+  const logoMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0, roughness: 0.42, clearcoat: 0.4, transparent: true, alphaTest: 0.5, visible: false })   // the cat badge, a glossy sticker on the lid
   const disposables: { dispose(): void }[] = [alu, aluDark, keyMat, well, pad, glass, logoMat]
   const group = new THREE.Group()
 
@@ -90,19 +90,31 @@ export function buildLaptop(): LaptopRig {
   const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false }))
   screenMesh.position.set(0, LID.h / 2 + 0.006, 0.0005)
   lid.add(screenMesh)
-  // the KLAY mark on the back of the lid (a mirror-finish inlay)
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.053), logoMat)
+  // the display's cover glass: the studio's two softboxes sliding faintly across it as it turns (adds light only, so the
+  // picture stays readable)
+  const cover = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: 'varying vec3 vP, vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP, vN;
+      float box(vec3 r, vec3 dir, vec2 half_){ vec3 x = normalize(cross(vec3(0., 1., 0.), dir)), y = cross(dir, x); float d = dot(r, dir); if (d < .05) return 0.; vec2 q = abs(vec2(dot(r, x), dot(r, y)) / d) - half_; return smoothstep(.12, -.12, max(q.x, q.y)); }
+      void main(){ vec3 v = normalize(cameraPosition - vP), n = normalize(vN), r = reflect(-v, n); float f = .05 + .95 * pow(1. - max(dot(v, n), 0.), 5.);
+        float l = box(r, normalize(vec3(-.75, .55, .6)), vec2(.34, .55)) + .6 * box(r, normalize(vec3(.9, .35, .5)), vec2(.2, .6));
+        gl_FragColor = vec4(vec3(.95, .97, 1.) * (l * (f * 1.1 + .03) + f * .12), 1.); }`,
+  }))
+  cover.position.copy(screenMesh.position); cover.position.z += 0.0004; disposables.push(cover.material)
+  lid.add(cover)
+  // the KLAY badge on the back of the lid
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.066), logoMat)
   logo.rotation.y = Math.PI; logo.position.set(0, LID.h / 2 + 0.004, -LID.t - 0.0003)
   lid.add(logo)
   const img = new Image()
   img.onload = () => {
-    const c = document.createElement('canvas'); c.width = c.height = 256
-    const g = c.getContext('2d')!; g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256)
-    const s = Math.min(232 / img.width, 232 / img.height)
-    g.filter = 'invert(1)'; g.drawImage(img, (256 - img.width * s) / 2, (256 - img.height * s) / 2, img.width * s, img.height * s)
-    const t = new THREE.CanvasTexture(c); logoMat.alphaMap = t; logoMat.needsUpdate = true; disposables.push(t)
+    const c = document.createElement('canvas'); c.width = c.height = 512
+    c.getContext('2d')!.drawImage(img, 0, 0, 512, 512)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    logoMat.map = t; logoMat.visible = true; logoMat.needsUpdate = true; disposables.push(t)
   }
-  img.src = `${import.meta.env.BASE_URL}brand/klay-mark.svg`
+  img.src = `${import.meta.env.BASE_URL}brand/klay-logo.svg`
 
   const mk = () => { const o = new THREE.Object3D(); screenMesh.add(o); return o }
   const btn = { c: mk(), r: mk(), t: mk() }
