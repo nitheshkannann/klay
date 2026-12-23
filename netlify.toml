@@ -1,4 +1,4 @@
-# KLAY on Netlify: the website (dist) and its API (netlify/functions) together. Every push to main updates both.
+# KLAY's API on Netlify (netlify/functions). Visitors get the website from Cloudflare Pages: build `npm run build:web`, output `dist`.
 [build]
   command = "npm run build:web"
   publish = "dist"
@@ -19,19 +19,4 @@
   status = 200
   force = true
 
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"   # file names change with their content
-
-[[headers]]
-  for = "/models/*"
-  [headers.values]
-    Cache-Control = "public, max-age=2592000"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Frame-Options = "SAMEORIGIN"
+# Response headers are in public/_headers, which both Netlify and Cloudflare Pages read.

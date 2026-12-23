@@ -28,7 +28,8 @@ export const contact = {
    * and offers a pre-filled email instead. Set to a POST endpoint that accepts JSON
    * (see src/services/inquiry.ts) to enable real submissions.
    */
-  formEndpoint: `${import.meta.env.VITE_API_URL ?? ''}/api/inquiries`,   // same address as the website; VITE_API_URL only if the API ever lives elsewhere
+  // The website is served by Cloudflare Pages, the API by Netlify (netlify/functions). Locally it is the dev server's /api.
+  formEndpoint: `${import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://klay-digital.netlify.app' : '')}/api/inquiries`,
 
   get phoneHref() { return `tel:${this.phone.replace(/\s/g, '')}` },
   telHref(n: string) { return `tel:${n.replace(/\s/g, '')}` },
