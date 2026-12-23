@@ -5,6 +5,7 @@ import { pool, tx } from '../db.js'
 import { config } from '../config.js'
 import { storage } from '../storage.js'
 import { drain } from '../notify.js'
+import { clientIp } from '../clientIp.js'
 
 const MAX_FILES = 5
 const upload = multer({ storage: multer.memoryStorage(), limits: { files: MAX_FILES, fileSize: 10 * 1024 * 1024, fields: 20 } })
@@ -31,7 +32,7 @@ inquiriesRouter.post('/', (req, res, next) => (req.is('multipart/form-data') ? u
     return void res.status(400).json({ error: 'validation', fields })
   }
   const d = parsed.data
-  const ip = req.ip ?? ''
+  const ip = clientIp(req)
 
   // Stateless rate limit: counted in Postgres, so it holds across any number of API instances.
   const { rows } = await pool.query(

@@ -17,7 +17,7 @@ export const contact = {
   /** Customer support lines, shown in the Contact section and the footer */
   support: ['+91 82489 83517', '+91 93445 03223'],
   email: 'connectwithklay@gmail.com',
-  website: 'yourcompany.com',
+  website: 'www.klay.digital',
   location: 'India',
   linkedin: '',  // e.g. 'https://www.linkedin.com/company/yourcompany' — empty = link hidden
   github: '',    // e.g. 'https://github.com/yourcompany'
@@ -28,7 +28,7 @@ export const contact = {
    * and offers a pre-filled email instead. Set to a POST endpoint that accepts JSON
    * (see src/services/inquiry.ts) to enable real submissions.
    */
-  formEndpoint: '/api/inquiries',
+  formEndpoint: `${import.meta.env.VITE_API_URL ?? ''}/api/inquiries`,   // VITE_API_URL: the API's address when live (render.yaml); empty locally
 
   get phoneHref() { return `tel:${this.phone.replace(/\s/g, '')}` },
   telHref(n: string) { return `tel:${n.replace(/\s/g, '')}` },

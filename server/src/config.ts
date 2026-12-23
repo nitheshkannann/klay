@@ -12,6 +12,8 @@ const schema = z.object({
   CORS_ORIGIN: z.string().default(''),
   /** Number of reverse proxies in front (so req.ip is the real client). */
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  /** Header the hosting edge sets to the visitor's address, e.g. cf-connecting-ip on Render. Empty = use TRUST_PROXY. */
+  CLIENT_IP_HEADER: z.string().default(''),
   SUBMIT_LIMIT: z.coerce.number().int().default(5),
   SUBMIT_WINDOW_MIN: z.coerce.number().int().default(10),
   /** Email alerts. Leave SMTP_URL empty to disable. e.g. smtps://user:pass@smtp.example.com:465 */
