@@ -90,11 +90,11 @@ export async function drain(max = Infinity): Promise<void> {
   } finally { draining = false }
 }
 
-/** Attachments kept in PostgreSQL are dropped 90 days after they were emailed, so a small free database never fills up. */
+/** Attachments kept in PostgreSQL are dropped 30 days after they were emailed, so a small free database never fills up. */
 export async function prune() {
   if (config.STORAGE_DRIVER !== 'db') return
   const r = await pool.query(`DELETE FROM file_blobs b USING inquiry_files f JOIN inquiries i ON i.id = f.inquiry_id
-    WHERE f.storage_key = b.key AND i.notify_error = '' AND i.notified_at < now() - interval '90 days'`)
+    WHERE f.storage_key = b.key AND i.notify_error = '' AND i.notified_at < now() - interval '30 days'`)
   if (r.rowCount) logger.info({ files: r.rowCount }, 'old attachments removed')
 }
 
