@@ -2,22 +2,26 @@ import nodemailer from 'nodemailer'
 import { pool } from './db.js'
 import { config } from './config.js'
 import { logger } from './logger.js'
+import { storage } from './storage.js'
 
 export const notifyEnabled = Boolean(config.SMTP_URL)
-const transport = notifyEnabled ? nodemailer.createTransport(config.SMTP_URL) : null
+const transport = notifyEnabled ? nodemailer.createTransport({ url: config.SMTP_URL, connectionTimeout: 5_000, greetingTimeout: 5_000, socketTimeout: 8_000 } as object) : null
 const to = config.NOTIFY_TO.split(',').map((s) => s.trim()).filter(Boolean)
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').slice(0, 120) // no header injection via the subject
 
-interface Row { id: string; name: string; email: string; company: string; service: string; message: string; links: string[]; files: number }
+interface Row { id: string; name: string; email: string; company: string; service: string; message: string; links: string[]; files: { name: string; key: string; size: number }[] }
 
-function render(r: Row) {
+const MAX_ATTACH = 15 * 1024 * 1024 // most inboxes refuse messages over ~25 MB, and email makes files a third bigger
+
+function render(r: Row, attached: boolean) {
+  const note = r.files.length ? (attached ? `${r.files.length} file(s) attached to this email.` : `${r.files.length} file(s) came with it but are too large to email. Download them through the admin API.`) : ''
   const lines = [
     `Name: ${r.name}`, `Email: ${r.email}`, `Company: ${r.company || '-'}`, `Service: ${r.service}`, '',
     r.message, '',
     ...(r.links.length ? ['Links:', ...r.links, ''] : []),
-    ...(r.files ? [`${r.files} attached file(s): download them through the admin API.`, ''] : []),
+    ...(note ? [note, ''] : []),
     `Inquiry #${r.id}. Reply to this email to answer ${r.name}.`,
   ]
   const html = `<div style="font:15px/1.5 system-ui,sans-serif;max-width:560px">
@@ -28,7 +32,7 @@ function render(r: Row) {
 <tr><td style="padding:2px 12px 2px 0;color:#666">Service</td><td>${esc(r.service)}</td></tr></table>
 <p style="white-space:pre-wrap;border-left:3px solid #ddd;padding-left:12px;margin:16px 0">${esc(r.message)}</p>
 ${r.links.length ? `<p>Links:<br>${r.links.map((l) => `<a href="${esc(l)}">${esc(l)}</a>`).join('<br>')}</p>` : ''}
-${r.files ? `<p style="color:#666">${r.files} attached file(s) — download through the admin API.</p>` : ''}
+${note ? `<p style="color:#666">${note}</p>` : ''}
 <p style="color:#999;font-size:12px">Inquiry #${esc(r.id)} · reply to this email to answer ${esc(r.name)}</p></div>`
   return { text: lines.join('\n'), html }
 }
@@ -39,18 +43,19 @@ ${r.files ? `<p style="color:#666">${r.files} attached file(s) — download thro
  * Failures are retried with the next drain until NOTIFY_MAX_ATTEMPTS.
  */
 let draining = false
-export async function drain(): Promise<void> {
+export async function drain(max = Infinity): Promise<void> {
   if (!transport || draining) return
   draining = true
   try {
-    for (;;) {
+    for (let sent = 0; sent < max; sent++) {
       const c = await pool.connect()
       let more = false
       try {
         await c.query('BEGIN')
         const { rows } = await c.query(
           `SELECT i.id, i.name, i.email, i.company, i.service, i.message, i.links,
-                  (SELECT count(*)::int FROM inquiry_files f WHERE f.inquiry_id = i.id) AS files
+                  COALESCE((SELECT json_agg(json_build_object('name', f.orig_name, 'key', f.storage_key, 'size', f.size) ORDER BY f.id)
+                              FROM inquiry_files f WHERE f.inquiry_id = i.id), '[]'::json) AS files
              FROM inquiries i
             WHERE i.notified_at IS NULL AND i.notify_attempts < $1
             ORDER BY i.id LIMIT 1 FOR UPDATE SKIP LOCKED`, [config.NOTIFY_MAX_ATTEMPTS])
@@ -58,10 +63,14 @@ export async function drain(): Promise<void> {
           more = true
           const r = rows[0] as Row
           try {
-            const body = render(r)
+            const fits = r.files.reduce((n, f) => n + Number(f.size), 0) <= MAX_ATTACH
+            const data = fits ? await Promise.all(r.files.map((f) => storage.read(f.key, c))) : []
+            const attached = fits && data.every(Boolean)
+            const body = render(r, attached)
             await transport.sendMail({
               from: config.MAIL_FROM, to, replyTo: `"${oneLine(r.name).replace(/"/g, '')}" <${r.email}>`,
               subject: `New inquiry: ${oneLine(r.name)} — ${oneLine(r.service)}`, ...body,
+              attachments: attached ? r.files.map((f, i) => ({ filename: f.name, content: data[i]! })) : [],
             })
             await c.query('UPDATE inquiries SET notified_at = now(), notify_error = $2 WHERE id = $1', [r.id, ''])
             logger.info({ inquiry: r.id }, 'alert sent')
@@ -79,6 +88,14 @@ export async function drain(): Promise<void> {
       if (!more) break
     }
   } finally { draining = false }
+}
+
+/** Attachments kept in PostgreSQL are dropped 90 days after they were emailed, so a small free database never fills up. */
+export async function prune() {
+  if (config.STORAGE_DRIVER !== 'db') return
+  const r = await pool.query(`DELETE FROM file_blobs b USING inquiry_files f JOIN inquiries i ON i.id = f.inquiry_id
+    WHERE f.storage_key = b.key AND i.notify_error = '' AND i.notified_at < now() - interval '90 days'`)
+  if (r.rowCount) logger.info({ files: r.rowCount }, 'old attachments removed')
 }
 
 let timer: NodeJS.Timeout | undefined

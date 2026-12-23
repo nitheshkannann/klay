@@ -8,6 +8,8 @@ const schema = z.object({
   DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
   DB_SSL: z.enum(['true', 'false']).default('false'),
   ADMIN_TOKEN: z.string().min(24, 'ADMIN_TOKEN must be at least 24 characters'),
+  /** true when run as short-lived functions (Netlify): connections aren't kept, and emails go out before the answer. */
+  SERVERLESS: z.enum(['true', 'false']).default('false'),
   /** Comma-separated allowed browser origins. Empty = same-origin only (site and API behind one domain). */
   CORS_ORIGIN: z.string().default(''),
   /** Number of reverse proxies in front (so req.ip is the real client). */
@@ -22,7 +24,8 @@ const schema = z.object({
   /** Comma-separated recipients for "new inquiry" alerts. */
   NOTIFY_TO: z.string().default(''),
   NOTIFY_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(8),
-  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  /** local = a folder on this server, db = inside PostgreSQL, s3 = any S3-compatible bucket */
+  STORAGE_DRIVER: z.enum(['local', 'db', 's3']).default('local'),
   UPLOAD_DIR: z.string().default('server/data/uploads'),
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().default('auto'),

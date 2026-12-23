@@ -53,8 +53,11 @@ inquiriesRouter.post('/', (req, res, next) => (req.is('multipart/form-data') ? u
           [r.rows[0].id, s.f.originalname.slice(0, 200), s.key, s.f.size, s.f.mimetype || ''])
       return r.rows[0].id as string
     })
+    // Saved. The visitor never sees an email failure: it is logged and retried. A function stops as soon as it answers, so
+    // there the email goes out first (it has its own short time limits); a normal server does it in the background.
+    if (config.SERVERLESS === 'true') await drain(2)
     res.status(201).json({ ok: true, id })
-    void drain() // fire-and-forget: the visitor never waits on (or sees failures of) email
+    if (config.SERVERLESS !== 'true') void drain()
   } catch (e) {
     await Promise.all(stored.map((s) => storage.remove(s.key))) // don't leave orphans
     throw e

@@ -2,11 +2,14 @@ import pg from 'pg'
 import { config } from './config.js'
 import { logger } from './logger.js'
 
+const serverless = config.SERVERLESS === 'true'
 export const pool = new pg.Pool({
-  connectionString: config.DATABASE_URL,
-  max: config.DB_POOL_MAX,
+  // Neon offers a "-pooler" address by default; the direct one is needed for session settings. Either can be pasted in.
+  connectionString: config.DATABASE_URL.replace(/-pooler(?=\.[^/]*neon\.tech)/, ''),
+  max: serverless ? 2 : config.DB_POOL_MAX,
+  ...(serverless ? { maxUses: 1 } : {}),            // functions are frozen between calls, and a connection kept across that is dead
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
+  connectionTimeoutMillis: 8_000,                    // a sleeping free database needs a moment to wake
   statement_timeout: 10_000,
   ssl: config.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
 })

@@ -5,7 +5,19 @@ export type Attachments = { files: File[]; links: string[] }
 export const noAttachments: Attachments = { files: [], links: [] }
 
 const MAX_FILES = 5
-const MAX_MB = 10
+const MAX_MB = 4        // for all files together: what the server accepts in one message
+
+/** Phone photos are far bigger than anyone needs to see: shrink large ones before sending. Anything that can't be read is left alone. */
+async function shrink(f: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900 * 1024) return f
+  try {
+    const b = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(b.width, b.height))
+    const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k)
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); b.close()
+    const out = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.84))
+    return out && out.size < f.size ? new File([out], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f
+  } catch { return f }
+}
 
 type Props = { value: Attachments; onChange: (a: Attachments) => void }
 
@@ -35,14 +47,16 @@ export default function AttachMenu({ value, onChange }: Props) {
 
   useEffect(() => { if (mode === 'link' && open) setTimeout(() => linkIn.current?.focus(), 220) }, [mode, open])
 
-  const addFiles = (list: FileList | null) => {
+  const addFiles = async (list: FileList | null) => {
     if (!list) return
+    const picked = await Promise.all(Array.from(list).slice(0, 20).map(shrink))      // read first: the input is cleared right after
+    let left = MAX_MB * 1024 * 1024 - value.files.reduce((n, f) => n + f.size, 0)
     const room = MAX_FILES - value.files.length
     const ok: File[] = []; let msg = ''
-    for (const f of Array.from(list)) {
-      if (f.size > MAX_MB * 1024 * 1024) msg = `${f.name} is larger than ${MAX_MB} MB.`
-      else if (ok.length >= room) msg = `You can attach up to ${MAX_FILES} files.`
-      else ok.push(f)
+    for (const f of picked) {
+      if (ok.length >= room) msg = `You can attach up to ${MAX_FILES} files.`
+      else if (f.size > left) msg = `Files can be ${MAX_MB} MB in total. For bigger ones, add a link (Google Drive, Dropbox…) instead.`
+      else { ok.push(f); left -= f.size }
     }
     setNote(msg); if (ok.length) onChange({ ...value, files: [...value.files, ...ok] })
     close()

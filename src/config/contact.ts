@@ -28,7 +28,7 @@ export const contact = {
    * and offers a pre-filled email instead. Set to a POST endpoint that accepts JSON
    * (see src/services/inquiry.ts) to enable real submissions.
    */
-  formEndpoint: `${import.meta.env.VITE_API_URL ?? ''}/api/inquiries`,   // VITE_API_URL: the API's address when live (render.yaml); empty locally
+  formEndpoint: `${import.meta.env.VITE_API_URL ?? ''}/api/inquiries`,   // same address as the website; VITE_API_URL only if the API ever lives elsewhere
 
   get phoneHref() { return `tel:${this.phone.replace(/\s/g, '')}` },
   telHref(n: string) { return `tel:${n.replace(/\s/g, '')}` },

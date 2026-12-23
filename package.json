@@ -11,7 +11,7 @@
     "build:web": "tsc --noEmit && vite build",
     "build:api": "tsc -p server",
     "start": "node server/dist/index.js",
-    "migrate": "tsx --env-file-if-exists=.env server/src/migrate.ts"
+    "migrate": "tsx --env-file-if-exists=.env server/src/migrate-cli.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
@@ -32,6 +32,7 @@
     "pino-http": "^11.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "serverless-http": "^4.0.0",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },
