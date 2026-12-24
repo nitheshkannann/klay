@@ -32,7 +32,7 @@ export default function Team() {
         <div className="min-w-0">
         <SectionHeading id="crew-title" index="06" label="Our crew" title={teamIntro.heading} text={teamIntro.text} />
 
-        <div className="mt-16 md:mt-24">
+        <div className="crew-members mt-16 md:mt-24">
           <ul className="avatar-group flex items-center pt-5" aria-label="Team members" onPointerLeave={() => setHover(null)}>
             {shown.map((p, i) => {
               const d = lifted === null ? 99 : Math.abs(i - lifted)
